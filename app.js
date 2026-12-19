@@ -197,7 +197,7 @@
     setResult('Sending request to your video engine', 'Waiting for a response from the configured server…', '↗');
     try {
       const headers = { 'Content-Type': 'application/json', 'Accept': 'application/json, video/mp4, application/octet-stream' };
-      if (settings.apiToken) headers.Authorization = `Bearer ${settings.apiToken}`;
+      if (settings.apiToken) headers['X-API-Key'] = settings.apiToken;
       const response = await fetch(settings.apiUrl, { method: 'POST', headers, body: JSON.stringify(payload) });
       if (!response.ok) {
         const errorData = await parseResponse(response);
