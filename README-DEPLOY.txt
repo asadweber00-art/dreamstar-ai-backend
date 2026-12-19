@@ -21,7 +21,7 @@ FEATURE-FILM TARGET:
 - 30 minutes at 10-second scenes = 180 scenes.
 - 45 minutes at 10-second scenes = 270 scenes.
 - 4K (3840x2160) is the final export/upscale target. For a 4K request, scene clips are requested at 1080p then upscaled during final assembly.
-- Existing audio in provider clips is retained during assembly; clips without audio receive a silent track to keep concatenation compatible. This backend does not itself create character voices, music, or sound effects; those need a separate audio provider/workflow.
+- Existing audio in provider clips is retained during assembly; clips without audio receive a silent track to keep concatenation compatible. Voice profile IDs are passed through to the video provider, but this backend does not itself synthesize character voices, music, or sound effects. Those features require a separate compatible audio provider/workflow and are not active yet.
 
 IMPORTANT HONEST LIMITS:
 No GPU video provider is bundled or configured by this repository. Without a working ENGINE_API_URL and any required token, generation returns an error instead of pretending a video exists.
