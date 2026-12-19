@@ -65,7 +65,7 @@ def run_story_job(job_id, req, store, base_url, token, output_dir):
         clips=[]
         for idx,scene in enumerate(scenes):
             payload={"prompt":scene["prompt"],"image":req.get("image"),"ratio":req["ratio"],
-                     "duration":scene["durationSeconds"],"quality":req["quality"],
+                     "duration":scene["durationSeconds"],"quality":("1080p" if req["quality"]=="4k" else req["quality"]),
                      "sceneNumber":scene["sceneNumber"],"totalScenes":total,
                      "storyDurationMinutes":req["storyDurationMinutes"],"storyBeat":scene["storyBeat"],
                      "characterBible":req.get("characterBible"),"voiceProfiles":req.get("voiceProfiles") or {}}
