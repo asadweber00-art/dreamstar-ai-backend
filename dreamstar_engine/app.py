@@ -51,7 +51,7 @@ def health():
     return {"ok":True,"version":"0.4.0","engineConfigured":bool(ENGINE_API_URL),
             "ffmpeg":ffmpeg,"outputWritable":os.access(OUTPUT_DIR,os.W_OK),
             "jobDatabase":DB_PATH,"readyForRendering":bool(ENGINE_API_URL and ffmpeg),
-            "note":"4K is an output/upscale target; native 4K depends on the connected GPU provider. A reachable compatible GPU provider is required."}
+            "audioConfigured":False,"voiceSynthesis":False,"musicGeneration":False,"soundEffectsGeneration":False,"note":"4K is an output/upscale target; native 4K depends on the connected GPU provider. A reachable compatible GPU provider is required. Voice/music/SFX synthesis is not implemented."}
 
 @app.post("/api/generate")
 def generate(req:GenerateRequest,x_api_key:Optional[str]=Header(default=None)):
