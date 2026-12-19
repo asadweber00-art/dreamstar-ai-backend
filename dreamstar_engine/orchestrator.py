@@ -1,0 +1,80 @@
+import os, time, subprocess, requests
+from pathlib import Path
+from .planner import make_scene_plan
+
+def call_gpu_engine(base_url, token, payload, timeout=1800, retries=3):
+    headers={"Content-Type":"application/json"}
+    if token: headers["Authorization"]=f"Bearer {token}"
+    last=None
+    for attempt in range(retries):
+        try:
+            r=requests.post(base_url.rstrip("/")+"/generate",headers=headers,json=payload,timeout=timeout)
+            r.raise_for_status(); data=r.json()
+            if data.get("videoUrl"): return data["videoUrl"]
+            provider_job=data.get("jobId")
+            if not provider_job: raise RuntimeError("Provider response must contain videoUrl or jobId")
+            deadline=time.time()+timeout
+            while time.time()<deadline:
+                s=requests.get(base_url.rstrip("/")+f"/status/{provider_job}",headers=headers,timeout=60)
+                s.raise_for_status(); state=s.json()
+                if state.get("status") in ("failed","error"): raise RuntimeError(state.get("error") or "GPU scene failed")
+                if state.get("videoUrl") and state.get("status") in ("completed","succeeded","done"): return state["videoUrl"]
+                time.sleep(5)
+            raise TimeoutError("GPU provider scene timed out")
+        except Exception as exc:
+            last=exc
+            if attempt+1<retries: time.sleep(min(2**attempt*3,15))
+    raise RuntimeError(f"GPU provider failed after {retries} attempts: {last}")
+
+def download(url, dest, token=""):
+    headers={"Authorization":f"Bearer {token}"} if token else {}
+    with requests.get(url,headers=headers,stream=True,timeout=600) as r:
+        r.raise_for_status()
+        with open(dest,"wb") as f:
+            for chunk in r.iter_content(1024*1024):
+                if chunk: f.write(chunk)
+    if not Path(dest).is_file() or Path(dest).stat().st_size < 1024:
+        raise RuntimeError("Provider returned an empty or invalid video file")
+
+def stitch(clips, output, quality="4k"):
+    sizes={"720p":(1280,720),"1080p":(1920,1080),"4k":(3840,2160)}
+    if quality not in sizes: raise ValueError(f"Unsupported output quality: {quality}")
+    width,height=sizes[quality]
+    base=Path(output).parent
+    normdir=base/"normalized"; normdir.mkdir(parents=True,exist_ok=True)
+    normalized=[]
+    for i,clip in enumerate(clips):
+        norm=normdir/f"{i:05d}.mp4"
+        cmd=["ffmpeg","-y","-i",str(clip),"-map","0:v:0","-map","0:a?","-vf",
+             f"scale={width}:{height}:force_original_aspect_ratio=decrease,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,fps=24,format=yuv420p",
+             "-c:v","libx264","-preset","veryfast","-crf","20","-c:a","aac","-b:a","192k","-ar","48000",str(norm)]
+        subprocess.run(cmd,check=True,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE)
+        normalized.append(norm)
+    listfile=base/"concat_list.txt"
+    with listfile.open("w") as f:
+        for p in normalized: f.write("file '"+p.as_posix().replace("'","'\\''")+"'\\n")
+    subprocess.run(["ffmpeg","-y","-f","concat","-safe","0","-i",str(listfile),"-c","copy","-movflags","+faststart",str(output)],
+                   check=True,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE)
+
+def run_story_job(job_id, req, store, base_url, token, output_dir):
+    work=Path(output_dir)/job_id; work.mkdir(parents=True,exist_ok=True)
+    try:
+        scenes=make_scene_plan(req["prompt"],req["storyDurationMinutes"],req["sceneSeconds"],req.get("characterBible") or "")
+        total=len(scenes)
+        store.update(job_id,status="running",totalScenes=total,message=f"Story planned: {total} scenes")
+        clips=[]
+        for idx,scene in enumerate(scenes):
+            payload={"prompt":scene["prompt"],"image":req.get("image"),"ratio":req["ratio"],
+                     "duration":scene["durationSeconds"],"quality":req["quality"],
+                     "sceneNumber":scene["sceneNumber"],"totalScenes":total,
+                     "storyDurationMinutes":req["storyDurationMinutes"],"storyBeat":scene["storyBeat"],
+                     "characterBible":req.get("characterBible"),"voiceProfiles":req.get("voiceProfiles") or {}}
+            url=call_gpu_engine(base_url,token,payload)
+            clip=work/f"scene_{idx+1:04d}.mp4"; download(url,clip,token); clips.append(clip)
+            done=idx+1
+            store.update(job_id,completedScenes=done,progress=round(done/total*90,1),message=f"Rendered scene {done}/{total}")
+        store.update(job_id,message="Assembling final feature-length MP4",progress=92)
+        output=work/"dreamstar_final.mp4"; stitch(clips,output,req["quality"])
+        store.update(job_id,status="completed",progress=100,message="Final MP4 assembled",videoUrl=f"/generated/{job_id}/dreamstar_final.mp4")
+    except Exception as exc:
+        store.update(job_id,status="failed",error=str(exc),message="Generation stopped; see error")
