@@ -1,0 +1,24 @@
+name: Dreamstar Engine Checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install -r requirements.txt
+      - run: python -m compileall -q dreamstar_engine
+      - name: Verify feature-film scene counts
+        run: |
+          python - <<'PY'
+          from dreamstar_engine.planner import make_scene_plan
+          assert len(make_scene_plan("test story", 30, 10)) == 180
+          assert len(make_scene_plan("test story", 45, 10)) == 270
+          print("30-minute and 45-minute scene planning passed")
+          PY
