@@ -173,13 +173,24 @@
 
   function renderVideoResult(videoUrl, prompt, payload, isBlob) {
     const item = { title: prompt.length > 70 ? `${prompt.slice(0, 67)}…` : prompt, prompt, videoUrl, quality: payload.quality, ratio: payload.ratio, duration: payload.sceneSeconds, storyDurationMinutes: payload.storyDurationMinutes, createdAt: new Date().toLocaleString() };
-    saveCreation(item);
-    setResult('Video returned by the engine', 'A real video response was received. Open it below to review the output.', '✓');
+    if (!isBlob) {
+      saveCreation(item);
+      setResult('Video returned by the engine', 'A real video response was received and its backend URL was added to My Creations.', '✓');
+    } else {
+      setResult('Video received — download it now', 'This direct file response is temporary and cannot survive a page refresh or be saved as a permanent gallery link. Use the download link below.', '✓');
+    }
     const existing = $('generatedVideoLink');
     if (existing) existing.remove();
     const link = document.createElement('a');
-    link.id = 'generatedVideoLink'; link.href = videoUrl; link.target = '_blank'; link.rel = 'noopener noreferrer';
-    link.textContent = isBlob ? 'Open / download generated video ↗' : 'Open generated video ↗';
+    link.id = 'generatedVideoLink'; link.href = videoUrl;
+    if (isBlob) {
+      link.download = 'dreamstar-generated-video.mp4';
+      link.textContent = 'Download generated video ↓';
+    } else {
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = 'Open generated video ↗';
+    }
     link.style.cssText = 'display:inline-block;margin-top:12px;color:#5b55c8;font-size:12px;word-break:break-all';
     resultbox.appendChild(link);
     const canvas = $('canvas');
@@ -205,11 +216,21 @@
       settingsModal.classList.add('show');
       return;
     }
+    let voiceProfiles;
+    try {
+      voiceProfiles = JSON.parse($('voiceProfiles').value || '{}');
+      if (!voiceProfiles || Array.isArray(voiceProfiles) || typeof voiceProfiles !== 'object') {
+        throw new Error('Voice profiles must be a JSON object.');
+      }
+    } catch (error) {
+      setResult('Voice profiles format error', 'Fix the JSON in Saved voice profiles: ' + error.message, '!');
+      return;
+    }
     const payload = {
       prompt,
       image: referenceDataUrl,
       characterBible: $('characterBible').value.trim(),
-      voiceProfiles: (() => { try { const v = JSON.parse($('voiceProfiles').value || '{}'); if (!v || Array.isArray(v) || typeof v !== 'object') throw new Error('Voice profiles must be a JSON object.'); return v; } catch (e) { throw new Error('Invalid voice profiles JSON: ' + e.message); } })(),
+      voiceProfiles,
       ratio: $('ratio').value,
       sceneSeconds: Number($('duration').value),
       storyDurationMinutes: Number($('storyDuration').value),
