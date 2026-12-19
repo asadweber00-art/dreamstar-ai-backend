@@ -47,3 +47,7 @@ footer{color:#64748b}
 @media(max-width:480px){.options{grid-template-columns:1fr}}
 
 .preset{width:100%;padding:11px 12px;margin:0 0 14px;border:1px solid #b8c5dd;border-radius:9px;background:#f3f6ff;color:#334155;font-weight:700;font-size:11px;cursor:pointer}.preset:active{transform:translateY(1px)}
+
+textarea.compact{height:86px;font-family:monospace;font-size:11px}
+.testconnection{width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:9px;background:#f8fafc;color:#334155;font-weight:700;margin:0 0 12px;cursor:pointer}
+.connectionresult{font-size:11px;line-height:1.5;color:#536177;margin:0 0 10px;overflow-wrap:anywhere}
