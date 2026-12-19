@@ -33,12 +33,12 @@
         <div class="sectionhead optionshead"><div><span class="step">03</span><h2>Video settings</h2></div></div>
         <div class="options">
           <div><label for="ratio">Aspect ratio</label><select id="ratio"><option value="16:9">16:9 · Landscape</option><option value="9:16">9:16 · Shorts</option><option value="1:1">1:1 · Square</option></select></div>
-          <div><label for="duration">Scene clip length</label><select id="duration"><option value="5">5 seconds</option><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="30">30 seconds</option></select></div>
-          <div><label for="storyDuration">Full story target</label><select id="storyDuration"><option value="1">1 minute</option><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="15">15 minutes</option><option value="20">20 minutes</option><option value="30" selected>30 minutes</option></select></div>
-          <div><label for="quality">Output target</label><select id="quality"><option value="720p">HD · 720p</option><option value="1080p">Full HD · 1080p (if supported)</option></select></div>
+          <div><label for="duration">Scene clip length</label><select id="duration"><option value="6">6 seconds</option><option value="8">8 seconds</option><option value="10" selected>10 seconds</option></select></div>
+          <div><label for="storyDuration">Full story target</label><select id="storyDuration"><option value="30" selected>30 minutes</option><option value="35">35 minutes</option><option value="40">40 minutes</option><option value="45">45 minutes</option></select></div>
+          <div><label for="quality">Output target</label><select id="quality"><option value="4k" selected>Ultra HD · 4K (upscale)</option><option value="1080p">Full HD · 1080p</option><option value="720p">HD · 720p</option></select></div>
         </div>
         <button class="generate" id="generate">✦ <span>Generate video</span><b>→</b></button>
-        <p class="fineprint">A 30-minute story requires a backend that creates and joins many short scenes. The selected story duration is a target, not a guarantee; this app will never pretend a video was generated when no engine is connected.</p>
+        <p class="fineprint">A 30–45 minute film is assembled from many scenes. 4K is the final export/upscale target; native 4K depends on the connected GPU provider. Generation requires an available provider.</p>
       </div>
       <div class="previewcol">
         <div class="previewtop"><h2>Studio preview</h2><span class="live"><i></i> READY</span></div>
@@ -54,6 +54,6 @@
     <footer>Dreamstar AI Studio <span>Creative workspace · Early build</span></footer>
   </main>
 </div>
-<div class="modal" id="settingsModal"><div class="modalcard"><button class="close" id="closeSettings">×</button><div class="eyebrow">CONNECT YOUR ENGINE</div><h2>Generation settings</h2><p>Connect to your own secure backend. Keep the Hugging Face token on the backend only; never paste it into this website.</p><label>Backend API URL</label><input id="apiUrl" placeholder="https://YOUR-SPACE.hf.space/api/generate"><label>Backend access key (not your Hugging Face token)</label><input id="apiToken" type="password" placeholder="Enter your private backend access key"><button class="save" id="saveSettings">Save connection</button><small class="modalnote">The backend uses your Hugging Face token as a server-side secret. The first test supports text-to-video short clips only; reference-image generation and 30-minute single-shot video are not supported by this first backend. Provider access, credits and model availability may vary.</small></div></div>
+<div class="modal" id="settingsModal"><div class="modalcard"><button class="close" id="closeSettings">×</button><div class="eyebrow">CONNECT YOUR ENGINE</div><h2>Generation settings</h2><p>Connect to your own secure backend. Keep the Hugging Face token on the backend only; never paste it into this website.</p><label>Backend API URL</label><input id="apiUrl" placeholder="https://YOUR-SPACE.hf.space/api/generate"><label>Backend access key (not your Hugging Face token)</label><input id="apiToken" type="password" placeholder="Enter your private backend access key"><button class="save" id="saveSettings">Save connection</button><small class="modalnote">The backend uses your Hugging Face token as a server-side secret. The backend orchestrates 30–45 minute films from short scenes. 4K output is an upscale target. A compatible GPU video provider must be connected on the server.</small></div></div>
 <script src="app.js"></script>
 </body></html>
