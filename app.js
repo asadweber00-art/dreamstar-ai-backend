@@ -151,7 +151,7 @@
   }
 
   function renderVideoResult(videoUrl, prompt, payload, isBlob) {
-    const item = { title: prompt.length > 70 ? `${prompt.slice(0, 67)}…` : prompt, prompt, videoUrl, quality: payload.quality, ratio: payload.ratio, duration: payload.duration, storyDurationMinutes: payload.storyDurationMinutes, createdAt: new Date().toLocaleString() };
+    const item = { title: prompt.length > 70 ? `${prompt.slice(0, 67)}…` : prompt, prompt, videoUrl, quality: payload.quality, ratio: payload.ratio, duration: payload.sceneSeconds, storyDurationMinutes: payload.storyDurationMinutes, createdAt: new Date().toLocaleString() };
     saveCreation(item);
     setResult('Video returned by the engine', 'A real video response was received. Open it below to review the output.', '✓');
     const existing = $('generatedVideoLink');
@@ -187,9 +187,8 @@
     const payload = {
       prompt,
       image: referenceDataUrl,
-      imageName: referenceName || null,
       ratio: $('ratio').value,
-      duration: Number($('duration').value),
+      sceneSeconds: Number($('duration').value),
       storyDurationMinutes: Number($('storyDuration').value),
       quality: $('quality').value
     };
@@ -209,6 +208,28 @@
         return;
       }
       let data = await parseResponse(response);
+      if (data.jobId || data.job_id) {
+        const jobId = data.jobId || data.job_id;
+        const base = settings.apiUrl.replace(/\\/api\\/generate\\/?$/, '').replace(/\\/$/, '');
+        setResult('Feature film queued', `Job ${jobId}: ${data.plannedScenes || 'multiple'} scenes planned. Tracking progress…`, '…');
+        const deadline = Date.now() + 36 * 60 * 60 * 1000;
+        while (Date.now() < deadline) {
+          await new Promise(resolve => setTimeout(resolve, 10000));
+          const statusResponse = await fetch(`${base}/api/status/${encodeURIComponent(jobId)}`, {
+            headers: settings.apiToken ? { 'X-API-Key': settings.apiToken } : {}
+          });
+          const state = await parseResponse(statusResponse);
+          if (state.status === 'failed') throw new Error(state.error || 'Generation failed.');
+          if (state.status === 'completed' && state.videoUrl) {
+            const resolved = new URL(state.videoUrl, base + '/').href;
+            renderVideoResult(resolved, prompt, payload, false);
+            return;
+          }
+          setResult(`Feature film ${state.status || 'processing'}`,
+            `${state.progress || 0}% · ${state.completedScenes || 0}/${state.totalScenes || data.plannedScenes || '?'} scenes completed. Keep this page open.`, '…');
+        }
+        throw new Error('The feature-film job is still processing. Check job status before starting another one.');
+      }
       const videoUrl = findVideoUrl(data);
       if (videoUrl) {
         const resolvedUrl = new URL(videoUrl, settings.apiUrl).href;
