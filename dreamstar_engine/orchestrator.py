@@ -36,18 +36,34 @@ def download(url, dest, token=""):
     if not Path(dest).is_file() or Path(dest).stat().st_size < 1024:
         raise RuntimeError("Provider returned an empty or invalid video file")
 
+def has_audio_stream(path):
+    probe=subprocess.run(
+        ["ffprobe","-v","error","-select_streams","a:0","-show_entries","stream=codec_type",
+         "-of","default=noprint_wrappers=1:nokey=1",str(path)],
+        check=True,capture_output=True,text=True
+    )
+    return bool(probe.stdout.strip())
+
 def stitch(clips, output, quality="4k"):
     sizes={"720p":(1280,720),"1080p":(1920,1080),"4k":(3840,2160)}
     if quality not in sizes: raise ValueError(f"Unsupported output quality: {quality}")
+    if not clips: raise ValueError("No scene clips were supplied for assembly")
     width,height=sizes[quality]
     base=Path(output).parent
     normdir=base/"normalized"; normdir.mkdir(parents=True,exist_ok=True)
     normalized=[]
     for i,clip in enumerate(clips):
         norm=normdir/f"{i:05d}.mp4"
-        cmd=["ffmpeg","-y","-i",str(clip),"-map","0:v:0","-map","0:a?","-vf",
-             f"scale={width}:{height}:force_original_aspect_ratio=decrease,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,fps=24,format=yuv420p",
-             "-c:v","libx264","-preset","veryfast","-crf","20","-c:a","aac","-b:a","192k","-ar","48000",str(norm)]
+        vf=f"scale={width}:{height}:force_original_aspect_ratio=decrease,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,fps=24,format=yuv420p"
+        if has_audio_stream(clip):
+            inputs=["-i",str(clip)]
+            maps=["-map","0:v:0","-map","0:a:0"]
+        else:
+            inputs=["-i",str(clip),"-f","lavfi","-i","anullsrc=channel_layout=stereo:sample_rate=48000"]
+            maps=["-map","0:v:0","-map","1:a:0","-shortest"]
+        cmd=["ffmpeg","-y",*inputs,*maps,"-vf",vf,
+             "-c:v","libx264","-preset","veryfast","-crf","20",
+             "-c:a","aac","-b:a","192k","-ar","48000",str(norm)]
         subprocess.run(cmd,check=True,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE)
         normalized.append(norm)
     listfile=base/"concat_list.txt"
