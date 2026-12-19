@@ -16,6 +16,7 @@
   const SETTINGS_KEY = 'dreamstar-ai-studio-settings-v1';
   const CREATIONS_KEY = 'dreamstar-ai-studio-creations-v1';
   const CHARACTER_KEY = 'dreamstar-ai-studio-character-bible-v1';
+  const VOICE_KEY = 'dreamstar-ai-studio-voice-profiles-v1';
   const readJson = (key, fallback) => {
     try { const value = JSON.parse(localStorage.getItem(key)); return value ?? fallback; }
     catch (_) { return fallback; }
@@ -112,6 +113,25 @@
   });
   $('libraryNav').addEventListener('click', showLibrary);
 
+  $('testConnection').addEventListener('click', async () => {
+    const raw = $('apiUrl').value.trim();
+    const result = $('connectionResult');
+    if (!raw) { result.textContent = 'Enter your backend API URL first.'; return; }
+    try {
+      const parsed = new URL(raw);
+      const base = parsed.href.replace(/\/api\/generate\/?$/, '').replace(/\/$/, '');
+      result.textContent = 'Checking backend health…';
+      const response = await fetch(base + '/health', { headers: { 'Accept': 'application/json' } });
+      const data = await parseResponse(response);
+      result.textContent = data.readyForRendering
+        ? 'Backend online. GPU provider and FFmpeg are configured.'
+        : 'Backend online, but rendering is NOT ready. GPU provider: ' + (data.engineConfigured ? 'configured' : 'missing') + '; FFmpeg: ' + (data.ffmpeg ? 'available' : 'missing') + '.';
+    } catch (error) {
+      result.textContent = 'Connection test failed: ' + (error.message || 'Unknown error');
+    }
+  });
+
+
   async function parseResponse(response) {
     const raw = await response.text();
     let data = {};
@@ -189,6 +209,7 @@
       prompt,
       image: referenceDataUrl,
       characterBible: $('characterBible').value.trim(),
+      voiceProfiles: (() => { try { const v = JSON.parse($('voiceProfiles').value || '{}'); if (!v || Array.isArray(v) || typeof v !== 'object') throw new Error('Voice profiles must be a JSON object.'); return v; } catch (e) { throw new Error('Invalid voice profiles JSON: ' + e.message); } })(),
       ratio: $('ratio').value,
       sceneSeconds: Number($('duration').value),
       storyDurationMinutes: Number($('storyDuration').value),
@@ -250,6 +271,8 @@
 
   loadSettings();
   $('characterBible').value = localStorage.getItem(CHARACTER_KEY) || '';
+  $('voiceProfiles').value = localStorage.getItem(VOICE_KEY) || '{}';
+  $('voiceProfiles').addEventListener('input', () => { try { localStorage.setItem(VOICE_KEY, $('voiceProfiles').value); } catch (_) {} });
   $('characterBible').addEventListener('input', () => { try { localStorage.setItem(CHARACTER_KEY, $('characterBible').value); } catch (_) {} });
   $('count').textContent = `${promptEl.value.length.toLocaleString()} characters · no app limit`;
 })();
