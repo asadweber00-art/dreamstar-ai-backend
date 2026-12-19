@@ -15,6 +15,7 @@
 
   const SETTINGS_KEY = 'dreamstar-ai-studio-settings-v1';
   const CREATIONS_KEY = 'dreamstar-ai-studio-creations-v1';
+  const CHARACTER_KEY = 'dreamstar-ai-studio-character-bible-v1';
   const readJson = (key, fallback) => {
     try { const value = JSON.parse(localStorage.getItem(key)); return value ?? fallback; }
     catch (_) { return fallback; }
@@ -187,6 +188,7 @@
     const payload = {
       prompt,
       image: referenceDataUrl,
+      characterBible: $('characterBible').value.trim(),
       ratio: $('ratio').value,
       sceneSeconds: Number($('duration').value),
       storyDurationMinutes: Number($('storyDuration').value),
@@ -247,5 +249,7 @@
   });
 
   loadSettings();
+  $('characterBible').value = localStorage.getItem(CHARACTER_KEY) || '';
+  $('characterBible').addEventListener('input', () => { try { localStorage.setItem(CHARACTER_KEY, $('characterBible').value); } catch (_) {} });
   $('count').textContent = `${promptEl.value.length.toLocaleString()} characters · no app limit`;
 })();
