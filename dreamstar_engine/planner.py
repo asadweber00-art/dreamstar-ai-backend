@@ -31,11 +31,11 @@ def make_scene_plan(prompt: str, minutes: int, scene_seconds: int, character_bib
             "storyBeat": act,
             "shotType": shot,
             "prompt": (
-                f"STORY BRIEF: {prompt}\\nSTORY POSITION: scene {i+1} of {count}; "
-                f"{start//60:02d}:{start%60:02d} onward.\\nNARRATIVE BEAT: {act}\\n"
+                f"STORY BRIEF: {prompt}\nSTORY POSITION: scene {i+1} of {count}; "
+                f"{start//60:02d}:{start%60:02d} onward.\nNARRATIVE BEAT: {act}\n"
                 f"SHOT DESIGN: {shot}. Create a visually distinct shot that advances the story; "
-                "show a clear action or emotional change, not a static repeated image.\\n"
-                f"CHARACTER CONTINUITY: {character_bible or 'Keep every character visually consistent with the supplied reference image.'}\\n"
+                "show a clear action or emotional change, not a static repeated image.\n"
+                f"CHARACTER CONTINUITY: {character_bible or 'Keep every character visually consistent with the supplied reference image.'}\n"
                 "STYLE: premium cinematic 3D cartoon animation, polished materials, expressive faces, "
                 "coherent lighting, cinematic composition. No text, subtitles, logos or watermark. "
                 "Keep screen direction, costume, face, scale and environment continuity."
