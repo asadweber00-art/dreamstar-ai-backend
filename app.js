@@ -210,7 +210,7 @@
       let data = await parseResponse(response);
       if (data.jobId || data.job_id) {
         const jobId = data.jobId || data.job_id;
-        const base = settings.apiUrl.replace(/\\/api\\/generate\\/?$/, '').replace(/\\/$/, '');
+        const base = settings.apiUrl.replace(/\/api\/generate\/?$/, '').replace(/\/$/, '');
         setResult('Feature film queued', `Job ${jobId}: ${data.plannedScenes || 'multiple'} scenes planned. Tracking progress…`, '…');
         const deadline = Date.now() + 36 * 60 * 60 * 1000;
         while (Date.now() < deadline) {
