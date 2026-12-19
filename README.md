@@ -8,7 +8,7 @@ This build improves the orchestration backend: 30–45 minute validation, story-
 - Short shots are internal components only; the intended output is one feature-length MP4.
 
 ## Critical limitation — not a live generator until GPU is connected
-This package is the backend/orchestration layer. It does not bundle model weights or GPU compute. Actual rendering requires a reachable external service configured with `ENGINE_API_URL`. No free always-on GPU endpoint is included or guaranteed. The health endpoint reports this honestly. Voice/music/SFX generation and lip-sync are not implemented in this version; the provider's generated audio is currently not preserved in final stitching.
+This package is the backend/orchestration layer. It does not bundle model weights or GPU compute. Actual rendering requires a reachable external service configured with `ENGINE_API_URL`. No free always-on GPU endpoint is included or guaranteed. The health endpoint reports this honestly. Voice/music/SFX generation and lip-sync are not implemented in this version. Audio supplied by the video provider is retained; clips without audio receive a silent track so mixed clips can be assembled reliably.
 
 ## Compatible GPU provider contract
 `POST {ENGINE_API_URL}/generate` accepts JSON: `prompt`, `image`, `ratio`, `duration`, `quality`, `sceneNumber`, `totalScenes`, `storyDurationMinutes`, `storyBeat`, `characterBible`, `voiceProfiles`.
