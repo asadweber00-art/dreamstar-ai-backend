@@ -21,6 +21,8 @@ jobs:
       - name: Verify feature-film scene counts
         run: |
           python - <<'PY'
+          import os, tempfile
+          os.environ["OUTPUT_DIR"] = os.path.join(tempfile.gettempdir(), "dreamstar-ci-generated")
           from dreamstar_engine.planner import make_scene_plan
           assert len(make_scene_plan("test story", 30, 10)) == 180
           assert len(make_scene_plan("test story", 45, 10)) == 270
