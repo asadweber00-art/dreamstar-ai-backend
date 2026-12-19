@@ -52,7 +52,7 @@ def stitch(clips, output, quality="4k"):
         normalized.append(norm)
     listfile=base/"concat_list.txt"
     with listfile.open("w") as f:
-        for p in normalized: f.write("file '"+p.as_posix().replace("'","'\\''")+"'\\n")
+        for p in normalized: f.write("file '"+p.as_posix().replace("'","'\\''")+"'\n")
     subprocess.run(["ffmpeg","-y","-f","concat","-safe","0","-i",str(listfile),"-c","copy","-movflags","+faststart",str(output)],
                    check=True,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE)
 
