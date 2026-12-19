@@ -25,4 +25,8 @@ jobs:
           assert len(make_scene_plan("test story", 30, 10)) == 180
           assert len(make_scene_plan("test story", 45, 10)) == 270
           print("30-minute and 45-minute scene planning passed")
+          from dreamstar_engine.app import GenerateRequest
+          req = GenerateRequest(prompt="test film", storyDurationMinutes=45, quality="4k")
+          assert req.storyDurationMinutes == 45 and req.quality == "4k"
+          print("45-minute 4K API request validation passed")
           PY
