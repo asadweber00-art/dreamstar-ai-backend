@@ -1,0 +1,71 @@
+import os, uuid, threading, shutil
+from pathlib import Path
+from typing import Optional, Literal
+from fastapi import FastAPI, Header, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field, field_validator
+from .store import JobStore
+from .orchestrator import run_story_job
+
+APP_ACCESS_KEY=os.getenv("APP_ACCESS_KEY","")
+ENGINE_API_URL=os.getenv("ENGINE_API_URL","").rstrip("/")
+ENGINE_ACCESS_TOKEN=os.getenv("ENGINE_ACCESS_TOKEN","")
+OUTPUT_DIR=Path(os.getenv("OUTPUT_DIR","/data/generated"))
+OUTPUT_DIR.mkdir(parents=True,exist_ok=True)
+DB_PATH=os.getenv("JOB_DB_PATH",str(OUTPUT_DIR/"jobs.sqlite3"))
+app=FastAPI(title="Dreamstar AI Studio — Feature Film Engine",version="0.4.0")
+app.add_middleware(CORSMiddleware,allow_origins=["*"],allow_methods=["*"],allow_headers=["*"])
+app.mount("/generated",StaticFiles(directory=str(OUTPUT_DIR)),name="generated")
+store=JobStore(DB_PATH)
+
+class GenerateRequest(BaseModel):
+    prompt: str=Field(min_length=3,max_length=50000)
+    image: Optional[str]=None
+    ratio: Literal["16:9","9:16","1:1"]="16:9"
+    storyDurationMinutes: int=Field(default=30,ge=30,le=45)
+    quality: Literal["720p","1080p","4k"]="4k"
+    sceneSeconds: int=Field(default=10,ge=6,le=10)
+    characterBible: Optional[str]=Field(default=None,max_length=12000)
+    voiceProfiles: Optional[dict]=None
+
+    @field_validator("image")
+    @classmethod
+    def one_image_only(cls,v):
+        if v and not (v.startswith("data:image/") or v.startswith("https://")):
+            raise ValueError("image must be one image data URL or HTTPS URL")
+        return v
+
+def authorize(key):
+    if APP_ACCESS_KEY and key!=APP_ACCESS_KEY: raise HTTPException(401,"Invalid API key")
+
+@app.get("/")
+def home():
+    return {"name":"Dreamstar AI Studio Feature Film Engine","version":"0.4.0",
+            "targetMinutes":"30–45","qualityOptions":["720p","1080p","4k"],
+            "defaultQuality":"4k","mode":"multi-scene orchestration"}
+
+@app.get("/health")
+def health():
+    ffmpeg=shutil.which("ffmpeg") is not None
+    return {"ok":True,"version":"0.4.0","engineConfigured":bool(ENGINE_API_URL),
+            "ffmpeg":ffmpeg,"outputWritable":os.access(OUTPUT_DIR,os.W_OK),
+            "jobDatabase":DB_PATH,"readyForRendering":bool(ENGINE_API_URL and ffmpeg),
+            "note":"4K is an output/upscale target; native 4K depends on the connected GPU provider. A reachable compatible GPU provider is required."}
+
+@app.post("/api/generate")
+def generate(req:GenerateRequest,x_api_key:Optional[str]=Header(default=None)):
+    authorize(x_api_key)
+    if not ENGINE_API_URL: raise HTTPException(503,"GPU provider is not connected; set ENGINE_API_URL.")
+    job_id=str(uuid.uuid4()); payload=req.model_dump()
+    store.create(job_id,payload)
+    thread=threading.Thread(target=run_story_job,args=(job_id,payload,store,ENGINE_API_URL,ENGINE_ACCESS_TOKEN,str(OUTPUT_DIR)),daemon=True)
+    thread.start()
+    scenes=(req.storyDurationMinutes*60+req.sceneSeconds-1)//req.sceneSeconds
+    return {"jobId":job_id,"status":"queued","plannedMinutes":req.storyDurationMinutes,"plannedScenes":scenes,"quality":req.quality}
+
+@app.get("/api/status/{job_id}")
+def status(job_id:str,x_api_key:Optional[str]=Header(default=None)):
+    authorize(x_api_key); item=store.get(job_id)
+    if not item: raise HTTPException(404,"Job not found")
+    return item
