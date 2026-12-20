@@ -18,6 +18,7 @@ app=FastAPI(title="Dreamstar AI Studio — Feature Film Engine",version="0.4.1")
 app.add_middleware(CORSMiddleware,allow_origins=["*"],allow_methods=["*"],allow_headers=["*"])
 app.mount("/generated",StaticFiles(directory=str(OUTPUT_DIR)),name="generated")
 store=JobStore(DB_PATH)
+store.mark_interrupted_jobs()
 
 class GenerateRequest(BaseModel):
     prompt: str=Field(min_length=3,max_length=50000)
