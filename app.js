@@ -211,7 +211,7 @@
     if (busy) return;
     const prompt = promptEl.value.trim();
     if (!prompt) { promptEl.focus(); setResult('Describe your scene first', 'Enter a prompt before requesting video generation.', '!'); return; }
-    const settings = readJson(SETTINGS_KEY, {});
+    const settings = readJson(SETTINGS_KEY, { apiUrl: DEFAULT_BACKEND_URL, apiToken: '' });
     if (!settings.apiUrl) {
       setResult('AI video engine not connected', 'Open Generation settings and add your backend API URL. This app will not create a fake video.', '!');
       settingsModal.classList.add('show');
