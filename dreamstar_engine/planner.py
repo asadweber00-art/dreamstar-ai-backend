@@ -12,7 +12,24 @@ ACTS = [
 SHOT_TYPES = [
     "wide establishing shot", "medium character shot", "close-up reaction",
     "over-the-shoulder shot", "tracking shot", "environment detail shot",
-    "two-character interaction", "dynamic action shot"
+    "two-character interaction", "dynamic action shot", "low-angle hero shot",
+    "high-angle geography shot", "slow push-in", "lateral dolly movement",
+    "foreground-to-background reveal", "point-of-view shot", "silhouette composition",
+    "reaction cutaway"
+]
+BEAT_VARIATIONS = [
+    "Change the immediate location and give the action a new visual objective.",
+    "Center the scene on a different character's reaction and a new consequence.",
+    "Introduce a meaningful prop or environmental obstacle that changes the action.",
+    "Shift the emotional tone while advancing the same larger story goal.",
+    "Show a cause-and-effect result from an earlier scene, not a repeated setup.",
+    "Use a new character pairing and reveal a different piece of information.",
+    "Make the environment actively affect the characters' choices.",
+    "Build a small reversal that changes who has the advantage.",
+    "Focus on a visual discovery that alters the next decision.",
+    "Show a relationship change through behavior rather than repeated dialogue.",
+    "Use a distinct physical task that creates a new challenge.",
+    "End with a new consequence that leads naturally into the next scene."
 ]
 BEAT_PROGRESSIONS = {
     "OPENING": ["Reveal the setting through a moving visual detail.", "Introduce the hero in their ordinary routine.", "Show a meaningful relationship or responsibility.", "Plant a visual clue connected to the coming mystery.", "Let the hero notice something unusual.", "End the opening with a question that invites action."],
@@ -38,7 +55,10 @@ def make_scene_plan(prompt: str, minutes: int, scene_seconds: int, character_bib
         )
         sequence = BEAT_PROGRESSIONS[act_name]
         beat_number = sum(1 for s in scenes if s["act"] == act_name)
+        beat_cycle = beat_number // len(sequence)
         beat = sequence[beat_number % len(sequence)]
+        variation = BEAT_VARIATIONS[beat_cycle % len(BEAT_VARIATIONS)]
+        beat = f"{beat} VARIATION {beat_cycle + 1}: {variation}"
         shot = SHOT_TYPES[i % len(SHOT_TYPES)]
         scenes.append({
             "sceneNumber": i + 1,
