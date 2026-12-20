@@ -12,13 +12,13 @@ def test_feature_film_request_defaults_to_thirty_minutes_and_4k():
     assert request.ratio == "16:9"
 
 
-@pytest.mark.parametrize("minutes", [30, 35, 40, 45])
+@pytest.mark.parametrize("minutes", [10, 15, 20, 25, 30, 35, 40, 45])
 def test_supported_feature_film_lengths(minutes):
     request = GenerateRequest(prompt="A cinematic adventure", storyDurationMinutes=minutes)
     assert request.storyDurationMinutes == minutes
 
 
-@pytest.mark.parametrize("minutes", [29, 46, 0, -1])
+@pytest.mark.parametrize("minutes", [9, 11, 29, 31, 46, 0, -1])
 def test_rejects_runtime_outside_feature_film_target(minutes):
     with pytest.raises(ValidationError):
         GenerateRequest(prompt="A cinematic adventure", storyDurationMinutes=minutes)
