@@ -33,3 +33,10 @@ def test_final_scene_uses_only_remaining_runtime():
     scenes = make_scene_plan("A short adventure", 30, 7)
     assert sum(scene["durationSeconds"] for scene in scenes) == 1800
     assert scenes[-1]["durationSeconds"] == 1
+
+
+def test_story_beats_do_not_repeat_within_a_feature_film_act():
+    scenes = make_scene_plan("A long cinematic adventure", 45, 10)
+    for act in {scene["act"] for scene in scenes}:
+        beats = [scene["storyBeat"] for scene in scenes if scene["act"] == act]
+        assert len(beats) == len(set(beats)), f"Repeated story beat in {act}"
