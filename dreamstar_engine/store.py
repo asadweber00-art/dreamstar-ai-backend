@@ -29,6 +29,26 @@ class JobStore:
             state=json.loads(row["state"]); state.update(changes)
             db.execute("UPDATE jobs SET state=?, updated=? WHERE job_id=?",(json.dumps(state),time.time(),job_id))
 
+    def mark_interrupted_jobs(self):
+        """Mark in-flight jobs as interrupted after a process restart."""
+        now = time.time()
+        with self.lock, self._connect() as db:
+            rows = db.execute(
+                "SELECT job_id, state FROM jobs WHERE json_extract(state, '$.status') IN ('queued', 'running')"
+            ).fetchall()
+            for row in rows:
+                state = json.loads(row["state"])
+                state.update({
+                    "status": "failed",
+                    "error": "Backend restarted before this job finished. Start a new generation job.",
+                    "message": "Generation was interrupted by a backend restart."
+                })
+                db.execute(
+                    "UPDATE jobs SET state=?, updated=? WHERE job_id=?",
+                    (json.dumps(state), now, row["job_id"])
+                )
+            return len(rows)
+
     def get(self, job_id):
         with self.lock, self._connect() as db:
             row=db.execute("SELECT state FROM jobs WHERE job_id=?",(job_id,)).fetchone()
