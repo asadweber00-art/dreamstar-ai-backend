@@ -40,3 +40,13 @@ def test_story_beats_do_not_repeat_within_a_feature_film_act():
     for act in {scene["act"] for scene in scenes}:
         beats = [scene["storyBeat"] for scene in scenes if scene["act"] == act]
         assert len(beats) == len(set(beats)), f"Repeated story beat in {act}"
+
+
+import pytest
+
+
+@pytest.mark.parametrize("minutes", [10, 15, 20, 25])
+def test_new_shorter_story_lengths_have_exact_duration(minutes):
+    scenes = make_scene_plan("A cinematic adventure", minutes, 10)
+    assert sum(scene["durationSeconds"] for scene in scenes) == minutes * 60
+    assert len(scenes) == minutes * 6
