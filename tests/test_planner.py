@@ -30,6 +30,6 @@ def test_each_scene_has_story_beat_shot_and_character_continuity():
 
 
 def test_final_scene_uses_only_remaining_runtime():
-    scenes = make_scene_plan("A short adventure", 30, 8)
+    scenes = make_scene_plan("A short adventure", 30, 7)
     assert sum(scene["durationSeconds"] for scene in scenes) == 1800
-    assert scenes[-1]["durationSeconds"] == 4
+    assert scenes[-1]["durationSeconds"] == 1
