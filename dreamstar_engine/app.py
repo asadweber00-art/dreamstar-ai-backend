@@ -24,11 +24,18 @@ class GenerateRequest(BaseModel):
     prompt: str=Field(min_length=3,max_length=50000)
     image: Optional[str]=None
     ratio: Literal["16:9","9:16","1:1"]="16:9"
-    storyDurationMinutes: int=Field(default=30,ge=30,le=45)
+    storyDurationMinutes: int=Field(default=30,ge=10,le=45)
     quality: Literal["720p","1080p","4k"]="4k"
     sceneSeconds: int=Field(default=10,ge=6,le=10)
     characterBible: Optional[str]=Field(default=None,max_length=12000)
     voiceProfiles: Optional[dict]=None
+
+    @field_validator("storyDurationMinutes")
+    @classmethod
+    def supported_story_lengths(cls,v):
+        if v not in {10,15,20,25,30,35,40,45}:
+            raise ValueError("storyDurationMinutes must be 10, 15, 20, 25, 30, 35, 40 or 45")
+        return v
 
     @field_validator("image")
     @classmethod
@@ -47,7 +54,7 @@ def authorize(key):
 @app.get("/")
 def home():
     return {"name":"Dreamstar AI Studio Feature Film Engine","version":"0.4.1",
-            "targetMinutes":"30–45","qualityOptions":["720p","1080p","4k"],
+            "targetMinutes":"10–45","supportedMinutes":[10,15,20,25,30,35,40,45],"qualityOptions":["720p","1080p","4k"],
             "defaultQuality":"4k","mode":"multi-scene orchestration"}
 
 @app.get("/health")
