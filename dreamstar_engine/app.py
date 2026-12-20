@@ -14,7 +14,7 @@ ENGINE_ACCESS_TOKEN=os.getenv("ENGINE_ACCESS_TOKEN","")
 OUTPUT_DIR=Path(os.getenv("OUTPUT_DIR","/data/generated"))
 OUTPUT_DIR.mkdir(parents=True,exist_ok=True)
 DB_PATH=os.getenv("JOB_DB_PATH",str(OUTPUT_DIR/"jobs.sqlite3"))
-app=FastAPI(title="Dreamstar AI Studio — Feature Film Engine",version="0.4.0")
+app=FastAPI(title="Dreamstar AI Studio — Feature Film Engine",version="0.4.1")
 app.add_middleware(CORSMiddleware,allow_origins=["*"],allow_methods=["*"],allow_headers=["*"])
 app.mount("/generated",StaticFiles(directory=str(OUTPUT_DIR)),name="generated")
 store=JobStore(DB_PATH)
@@ -37,20 +37,25 @@ class GenerateRequest(BaseModel):
         return v
 
 def authorize(key):
-    if APP_ACCESS_KEY and key!=APP_ACCESS_KEY: raise HTTPException(401,"Invalid API key")
+    # Fail closed: never expose generation or job status publicly without a configured key.
+    if not APP_ACCESS_KEY:
+        raise HTTPException(503,"Backend access is not configured; set APP_ACCESS_KEY before enabling API access.")
+    if key != APP_ACCESS_KEY:
+        raise HTTPException(401,"Invalid API key")
 
 @app.get("/")
 def home():
-    return {"name":"Dreamstar AI Studio Feature Film Engine","version":"0.4.0",
+    return {"name":"Dreamstar AI Studio Feature Film Engine","version":"0.4.1",
             "targetMinutes":"30–45","qualityOptions":["720p","1080p","4k"],
             "defaultQuality":"4k","mode":"multi-scene orchestration"}
 
 @app.get("/health")
 def health():
     ffmpeg=shutil.which("ffmpeg") is not None
-    return {"ok":True,"version":"0.4.0","engineConfigured":bool(ENGINE_API_URL),
+    return {"ok":True,"version":"0.4.1","engineConfigured":bool(ENGINE_API_URL),
+            "accessKeyConfigured":bool(APP_ACCESS_KEY),
             "ffmpeg":ffmpeg,"outputWritable":os.access(OUTPUT_DIR,os.W_OK),
-            "jobDatabase":DB_PATH,"readyForRendering":bool(ENGINE_API_URL and ffmpeg),
+            "jobDatabase":DB_PATH,"readyForRendering":bool(APP_ACCESS_KEY and ENGINE_API_URL and ffmpeg),
             "audioConfigured":False,"voiceSynthesis":False,"musicGeneration":False,"soundEffectsGeneration":False,"note":"4K is an output/upscale target; native 4K depends on the connected GPU provider. A reachable compatible GPU provider is required. Voice/music/SFX synthesis is not implemented."}
 
 @app.post("/api/generate")
