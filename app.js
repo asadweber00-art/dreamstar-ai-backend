@@ -14,6 +14,7 @@
   let busy = false;
 
   const SETTINGS_KEY = 'dreamstar-ai-studio-settings-v1';
+  const DEFAULT_BACKEND_URL = 'https://asadullah89-dreamstar-ai-backend.hf.space/api/generate';
   const CREATIONS_KEY = 'dreamstar-ai-studio-creations-v1';
   const CHARACTER_KEY = 'dreamstar-ai-studio-character-bible-v1';
   const VOICE_KEY = 'dreamstar-ai-studio-voice-profiles-v1';
@@ -36,7 +37,7 @@
   }
   function loadSettings() {
     const settings = readJson(SETTINGS_KEY, {});
-    $('apiUrl').value = settings.apiUrl || '';
+    $('apiUrl').value = settings.apiUrl || DEFAULT_BACKEND_URL;
     $('apiToken').value = settings.apiToken || '';
   }
   function getCreations() { return readJson(CREATIONS_KEY, []); }
