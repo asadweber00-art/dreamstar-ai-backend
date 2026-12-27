@@ -23,7 +23,7 @@ class GenerateRequest(BaseModel):
     prompt: str=Field(min_length=3,max_length=50000)
     image: Optional[str]=None
     ratio: Literal["16:9","9:16","1:1"]="16:9"
-    storyDurationMinutes: int=Field(default=30,ge=30,le=45)
+    storyDurationMinutes: Literal[10,15,20,25,30,35,40,45]=30
     quality: Literal["720p","1080p"]="1080p"
     sceneSeconds: int=Field(default=10,ge=6,le=10)
     characterBible: Optional[str]=Field(default=None,max_length=12000)
