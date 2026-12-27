@@ -10,9 +10,18 @@ At 10-second scene length these require 60, 90, 120, 150, 180, 210, 240 and 270 
 
 REQUIRED SERVER ENVIRONMENT VARIABLES:
 - APP_ACCESS_KEY: a long private key chosen by the owner.
-- ENGINE_API_URL: base URL for a compatible video provider exposing POST /generate and GET /status/{job_id}.
+- ENGINE_API_URL: base URL for a compatible video provider exposing POST /generate and GET /status/{job_id}; for the experimental ZeroGPU test only use hf-space://OWNER/SPACE.
 - ENGINE_ACCESS_TOKEN: provider token, if required.
 - OUTPUT_DIR: defaults to /data/generated.
+
+EXPERIMENTAL HUGGING FACE ZEROGPU TEST:
+- Source files are in zerogpu_provider/ (Gradio Space, Wan2.1 T2V 1.3B).
+- Create a separate Gradio Space with ZeroGPU hardware and upload zerogpu_provider/app.py, requirements.txt and README.md.
+- Set the backend ENGINE_API_URL to hf-space://YOUR_USERNAME/YOUR_SPACE_NAME.
+- Set ENGINE_ACCESS_TOKEN only if the Space is private; never put HF tokens in the frontend or repository.
+- Rebuild/redeploy the backend so gradio_client is installed.
+- Call POST /api/test-engine with X-API-Key and an optional JSON prompt. It attempts one approximately 5-second, 480p text-to-video sample.
+- This is only a connection proof. It does not support image-to-video or full 10–45 minute film rendering. A free ZeroGPU account has a small daily quota and a test may use most or all of it.
 
 DEPLOYMENT CHECK:
 1. Deploy this repository as a Docker web service on a host that supports Docker and FFmpeg.
