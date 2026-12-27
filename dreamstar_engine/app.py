@@ -60,7 +60,8 @@ def home():
 @app.get("/health")
 def health():
     ffmpeg=shutil.which("ffmpeg") is not None
-    return {"ok":True,"version":"0.4.1","engineConfigured":bool(ENGINE_API_URL),\n            "engineProvider":("huggingface-zerogpu-test" if ENGINE_API_URL.startswith("hf-space://") else ("http" if ENGINE_API_URL else None)),\n            "testEngineSupported":ENGINE_API_URL.startswith("hf-space://"),
+    return {"ok":True,"version":"0.4.1","engineConfigured":bool(ENGINE_API_URL),
+            "engineProvider":("huggingface-zerogpu-test" if ENGINE_API_URL.startswith("hf-space://") else ("http" if ENGINE_API_URL else None)),\n            "testEngineSupported":ENGINE_API_URL.startswith("hf-space://"),
             "accessKeyConfigured":bool(APP_ACCESS_KEY),
             "ffmpeg":ffmpeg,"outputWritable":os.access(OUTPUT_DIR,os.W_OK),
             "jobDatabase":DB_PATH,"readyForRendering":bool(APP_ACCESS_KEY and ENGINE_API_URL and not ENGINE_API_URL.startswith("hf-space://") and ffmpeg),
