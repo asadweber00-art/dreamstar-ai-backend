@@ -94,3 +94,38 @@ def run_story_job(job_id, req, store, base_url, token, output_dir):
         store.update(job_id,status="completed",progress=100,message="Final MP4 assembled",videoUrl=f"/generated/{job_id}/dreamstar_final.mp4")
     except Exception as exc:
         store.update(job_id,status="failed",error=str(exc),message="Generation stopped; see error")
+
+
+def run_gradio_test(base_url, token, prompt, output_path):
+    """Run one short ZeroGPU proof clip; this is not the feature-film renderer."""
+    if not base_url.startswith("hf-space://"):
+        raise ValueError("GPU test provider must use ENGINE_API_URL=hf-space://owner/space")
+    space_id=base_url[len("hf-space://"):].strip("/")
+    if not space_id or "/" not in space_id:
+        raise ValueError("Invalid Hugging Face Space ID; expected owner/space")
+    try:
+        from gradio_client import Client
+    except ImportError as exc:
+        raise RuntimeError("gradio_client is missing; rebuild the backend after updating requirements") from exc
+    client=Client(space_id, token=(token or None), verbose=False)
+    result=client.predict(prompt, api_name="/generate")
+    if isinstance(result, (tuple, list)):
+        result=result[0] if result else None
+    if isinstance(result, dict):
+        source=result.get("path") or result.get("url")
+    else:
+        source=getattr(result, "path", None) or result
+    if not isinstance(source, str) or not source:
+        raise RuntimeError(f"Gradio provider returned an unsupported file result: {type(result).__name__}")
+    target=Path(output_path)
+    target.parent.mkdir(parents=True,exist_ok=True)
+    if Path(source).is_file():
+        import shutil
+        shutil.copy2(source,target)
+    elif source.startswith("https://"):
+        download(source,target,token)
+    else:
+        raise RuntimeError("Gradio provider did not return a downloadable video file")
+    if target.stat().st_size < 1024:
+        raise RuntimeError("GPU provider returned an empty or invalid MP4")
+    return target
