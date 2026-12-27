@@ -5,6 +5,7 @@ on:
     paths:
       - 'dreamstar_engine/**'
       - 'zerogpu_provider/**'
+      - 'hf_zerogpu_space/**'
       - 'requirements.txt'
       - '.github/workflows/validate-engine.yml'
   workflow_dispatch:
@@ -18,4 +19,4 @@ jobs:
         with:
           python-version: '3.12'
       - name: Compile engine and provider Python files
-        run: python -m compileall -q dreamstar_engine zerogpu_provider
+        run: python -m compileall -q dreamstar_engine zerogpu_provider hf_zerogpu_space
