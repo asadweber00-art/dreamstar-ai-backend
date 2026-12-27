@@ -29,7 +29,6 @@ app = gr.mount_gradio_app(
     api,
     model_demo,
     path="/studio",
-    gradio_api_url="http://localhost:7860/",
 )
 
 if __name__ == "__main__":
