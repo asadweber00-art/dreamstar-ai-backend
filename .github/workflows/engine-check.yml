@@ -1,4 +1,5 @@
 name: Dreamstar Engine Checks
+# Re-run validation after frontend API URL regex repair.
 on:
   push:
     branches: [main]
