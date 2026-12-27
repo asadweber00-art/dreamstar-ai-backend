@@ -22,7 +22,7 @@ pipe = WanPipeline.from_pretrained(
 pipe.to("cuda")
 
 
-@spaces.GPU(duration=300)
+@spaces.GPU(duration=180)
 def generate(prompt: str):
     prompt = (prompt or "").strip()
     if len(prompt) < 3:
@@ -34,9 +34,9 @@ def generate(prompt: str):
         width=832,
         num_frames=81,
         guidance_scale=5.0,
-        num_inference_steps=20,
+        num_inference_steps=8,
     ).frames[0]
-    output = os.path.join(tempfile.gettempdir(), "dreamstar_zerogpu_test.mp4")
+    output = os.path.join(tempfile.gettempdir(), f"dreamstar_zerogpu_test_{os.getpid()}.mp4")
     export_to_video(frames, output, fps=16)
     if not os.path.isfile(output) or os.path.getsize(output) < 1024:
         raise gr.Error("The model did not produce a valid MP4 file.")
