@@ -1,10 +1,10 @@
-# DREAMSTAR AI STUDIO — 30–45 Minute Feature-Film Engine (Core v0.3)
+# DREAMSTAR AI STUDIO — 10–45 Minute Story Engine (Core v0.3)
 
-This build improves the orchestration backend: 30–45 minute validation, story-beat scene planning, per-shot prompts, persistent SQLite job status, retry handling, MP4 validation, FFmpeg assembly, health diagnostics and a static `/generated` output route.
+This build improves the orchestration backend: 10, 15, 20, 25, 30, 35, 40 and 45 minute duration validation, story-beat scene planning, per-shot prompts, persistent SQLite job status, retry handling, MP4 validation, FFmpeg assembly, health diagnostics and a static `/generated` output route.
 
 ## Non-negotiable output target
-- 30 minutes = 1,800 seconds (180 scenes at 10 seconds each)
-- 45 minutes = 2,700 seconds (270 scenes at 10 seconds each)
+- Supported story durations: 10, 15, 20, 25, 30, 35, 40 and 45 minutes.
+- At 10 seconds per scene: 10 minutes = 60 scenes; 15 = 90; 20 = 120; 25 = 150; 30 = 180; 35 = 210; 40 = 240; 45 = 270.
 - Short shots are internal components only; the intended output is one feature-length MP4.
 
 ## Critical limitation — not a live generator until GPU is connected
@@ -30,7 +30,7 @@ Docker includes FFmpeg. Mount persistent storage at `/data` to retain jobs and o
   "prompt": "A cinematic 3D cartoon adventure...",
   "image": null,
   "ratio": "16:9",
-  "storyDurationMinutes": 30,
+  "storyDurationMinutes": 10,
   "quality": "1080p",
   "sceneSeconds": 10,
   "characterBible": "Sheru: ...; Bunty: ...",
@@ -40,4 +40,4 @@ Docker includes FFmpeg. Mount persistent storage at `/data` to retain jobs and o
 Poll `GET /api/status/{jobId}`. Final video is served under `/generated/{jobId}/dreamstar_final.mp4`.
 
 ## Validation
-Run `pytest -q`. Planner tests confirm exact 30- and 45-minute scene totals. An end-to-end render test still requires a real compatible GPU provider and has not been claimed as passed.
+Run `pytest -q`. Planner tests confirm exact supported story-duration scene totals. An end-to-end render test still requires a real compatible GPU provider and has not been claimed as passed.
