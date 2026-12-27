@@ -1,4 +1,5 @@
 import os
+import spaces
 
 # The backend API and ZeroGPU model run in this same Space.
 os.environ.setdefault("ENGINE_API_URL", "gradio-local://studio")
