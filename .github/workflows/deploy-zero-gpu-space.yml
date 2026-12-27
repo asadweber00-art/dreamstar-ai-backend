@@ -2,12 +2,6 @@ name: Deploy Dreamstar ZeroGPU Space
 
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - 'dreamstar_engine/**'
-      - 'zerogpu_provider/**'
-      - 'hf_zerogpu_space/**'
-      - '.github/workflows/deploy-zero-gpu-space.yml'
 
 jobs:
   deploy:
