@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 from .store import JobStore
-from .orchestrator import run_story_job
+from .orchestrator import run_story_job, run_gradio_test
 
 APP_ACCESS_KEY=os.getenv("APP_ACCESS_KEY","")
 ENGINE_API_URL=os.getenv("ENGINE_API_URL","").rstrip("/")
@@ -60,16 +60,16 @@ def home():
 @app.get("/health")
 def health():
     ffmpeg=shutil.which("ffmpeg") is not None
-    return {"ok":True,"version":"0.4.1","engineConfigured":bool(ENGINE_API_URL),
+    return {"ok":True,"version":"0.4.1","engineConfigured":bool(ENGINE_API_URL),\n            "engineProvider":("huggingface-zerogpu-test" if ENGINE_API_URL.startswith("hf-space://") else ("http" if ENGINE_API_URL else None)),\n            "testEngineSupported":ENGINE_API_URL.startswith("hf-space://"),
             "accessKeyConfigured":bool(APP_ACCESS_KEY),
             "ffmpeg":ffmpeg,"outputWritable":os.access(OUTPUT_DIR,os.W_OK),
-            "jobDatabase":DB_PATH,"readyForRendering":bool(APP_ACCESS_KEY and ENGINE_API_URL and ffmpeg),
+            "jobDatabase":DB_PATH,"readyForRendering":bool(APP_ACCESS_KEY and ENGINE_API_URL and not ENGINE_API_URL.startswith("hf-space://") and ffmpeg),
             "audioConfigured":False,"voiceSynthesis":False,"musicGeneration":False,"soundEffectsGeneration":False,"note":"4K is an output/upscale target; native 4K depends on the connected GPU provider. A reachable compatible GPU provider is required. Voice/music/SFX synthesis is not implemented."}
 
 @app.post("/api/generate")
 def generate(req:GenerateRequest,x_api_key:Optional[str]=Header(default=None)):
     authorize(x_api_key)
-    if not ENGINE_API_URL: raise HTTPException(503,"GPU provider is not connected; set ENGINE_API_URL.")
+    if not ENGINE_API_URL: raise HTTPException(503,"GPU provider is not connected; set ENGINE_API_URL.")\n    if ENGINE_API_URL.startswith("hf-space://"): raise HTTPException(503,"The configured ZeroGPU adapter is a short test only; full 10–45 minute rendering is not enabled on this provider.")
     job_id=str(uuid.uuid4()); payload=req.model_dump()
     store.create(job_id,payload)
     thread=threading.Thread(target=run_story_job,args=(job_id,payload,store,ENGINE_API_URL,ENGINE_ACCESS_TOKEN,str(OUTPUT_DIR)),daemon=True)
@@ -82,3 +82,21 @@ def status(job_id:str,x_api_key:Optional[str]=Header(default=None)):
     authorize(x_api_key); item=store.get(job_id)
     if not item: raise HTTPException(404,"Job not found")
     return item
+
+
+@app.post("/api/test-engine")
+def test_engine(payload: dict, x_api_key:Optional[str]=Header(default=None)):
+    authorize(x_api_key)
+    if not ENGINE_API_URL.startswith("hf-space://"):
+        raise HTTPException(503,"Set ENGINE_API_URL to hf-space://owner/space to use the ZeroGPU proof-of-connection test.")
+    prompt=payload.get("prompt") or "A cinematic 3D animated fox walks through a glowing forest at sunrise, smooth camera movement, detailed character animation."
+    if not isinstance(prompt,str) or len(prompt.strip())<3 or len(prompt)>4000:
+        raise HTTPException(422,"prompt must contain 3 to 4000 characters")
+    test_id=str(uuid.uuid4())
+    target=OUTPUT_DIR/"engine-tests"/(test_id+".mp4")
+    try:
+        run_gradio_test(ENGINE_API_URL,ENGINE_ACCESS_TOKEN,prompt,str(target))
+    except Exception as exc:
+        raise HTTPException(502,f"ZeroGPU test failed: {exc}")
+    return {"ok":True,"status":"completed","testVideoUrl":f"/generated/engine-tests/{test_id}.mp4",
+            "durationSeconds":5,"resolution":"832x480","mode":"proof-of-connection only"}
