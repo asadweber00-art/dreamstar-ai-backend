@@ -17,6 +17,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Prepare Hugging Face Space root
+        run: |
+          mkdir -p /tmp/dreamstar-space/dreamstar_engine /tmp/dreamstar-space/zerogpu_provider
+          cp hf_zerogpu_space/README.md /tmp/dreamstar-space/README.md
+          cp hf_zerogpu_space/requirements.txt /tmp/dreamstar-space/requirements.txt
+          cp hf_zerogpu_space/app.py /tmp/dreamstar-space/app.py
+          cp dreamstar_engine/*.py /tmp/dreamstar-space/dreamstar_engine/
+          cp zerogpu_provider/app.py /tmp/dreamstar-space/zerogpu_provider/app.py
       - name: Install Hugging Face Hub client
         run: pip install -U huggingface_hub
       - name: Upload Dreamstar app to Hugging Face Space
@@ -29,18 +37,11 @@ jobs:
           token = os.environ.get('HF_TOKEN')
           if not token:
               raise SystemExit('Missing GitHub Actions secret HF_TOKEN. Add a Hugging Face write token in repository Settings > Secrets and variables > Actions.')
-          api = HfApi(token=token)
-          repo_id = 'asadullah89/dreamstar-ai-studio-gpu'
-          api.upload_folder(
-              repo_id=repo_id,
+          HfApi(token=token).upload_folder(
+              repo_id='asadullah89/dreamstar-ai-studio-gpu',
               repo_type='space',
-              folder_path='.',
+              folder_path='/tmp/dreamstar-space',
               path_in_repo='.',
-              allow_patterns=[
-                  'dreamstar_engine/**',
-                  'zerogpu_provider/**',
-                  'hf_zerogpu_space/**',
-              ],
               commit_message='Deploy Dreamstar AI Studio ZeroGPU test engine',
           )
           PY
