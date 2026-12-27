@@ -71,7 +71,8 @@ def health():
 @app.post("/api/generate")
 def generate(req:GenerateRequest,x_api_key:Optional[str]=Header(default=None)):
     authorize(x_api_key)
-    if not ENGINE_API_URL: raise HTTPException(503,"GPU provider is not connected; set ENGINE_API_URL.")\n    if ENGINE_API_URL.startswith("hf-space://"): raise HTTPException(503,"The configured ZeroGPU adapter is a short test only; full 10–45 minute rendering is not enabled on this provider.")
+    if not ENGINE_API_URL: raise HTTPException(503,"GPU provider is not connected; set ENGINE_API_URL.")
+    if ENGINE_API_URL.startswith("hf-space://"): raise HTTPException(503,"The configured ZeroGPU adapter is a short test only; full 10–45 minute rendering is not enabled on this provider.")
     job_id=str(uuid.uuid4()); payload=req.model_dump()
     store.create(job_id,payload)
     thread=threading.Thread(target=run_story_job,args=(job_id,payload,store,ENGINE_API_URL,ENGINE_ACCESS_TOKEN,str(OUTPUT_DIR)),daemon=True)
