@@ -142,7 +142,7 @@
     if (!key) { result.textContent = 'Enter the private backend access key first.'; return; }
     try {
       const parsed = new URL(raw);
-      const base = parsed.href.replace(/\\/api\\/generate\\/?$/, '').replace(/\\/$/, '');
+      const base = parsed.href.replace(/\/api\/generate\/?$/, '').replace(/\/$/, '');
       result.textContent = 'Requesting one short GPU test. This may use most of the free daily ZeroGPU quota…';
       const response = await fetch(base + '/api/test-engine', {
         method: 'POST',
