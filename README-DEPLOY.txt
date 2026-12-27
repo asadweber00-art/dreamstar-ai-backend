@@ -14,14 +14,15 @@ REQUIRED SERVER ENVIRONMENT VARIABLES:
 - ENGINE_ACCESS_TOKEN: provider token, if required.
 - OUTPUT_DIR: defaults to /data/generated.
 
-EXPERIMENTAL HUGGING FACE ZEROGPU TEST:
-- Source files are in zerogpu_provider/ (Gradio Space, Wan2.1 T2V 1.3B).
-- Create a separate Gradio Space with ZeroGPU hardware and upload zerogpu_provider/app.py, requirements.txt and README.md.
-- Set the backend ENGINE_API_URL to hf-space://YOUR_USERNAME/YOUR_SPACE_NAME.
-- Set ENGINE_ACCESS_TOKEN only if the Space is private; never put HF tokens in the frontend or repository.
-- Rebuild/redeploy the backend so gradio_client is installed.
+EXPERIMENTAL COMBINED HUGGING FACE ZEROGPU SPACE:
+- A combined Gradio Space source is in hf_zerogpu_space/; it hosts the Dreamstar FastAPI backend and the Wan2.1 test model together, avoiding the paused Docker backend.
+- Create a new Hugging Face Space named dreamstar-ai-studio-gpu under account asadullah89. Choose Gradio SDK. Then select ZeroGPU hardware in Space Settings.
+- In Hugging Face Settings > Access Tokens, create a write token. In this GitHub repository, add it as Actions secret HF_TOKEN (Settings > Secrets and variables > Actions). Never paste the token into chat or source code.
+- In the new Space's Settings > Variables and secrets, add APP_ACCESS_KEY with a long private value. Enter the same value in Dreamstar's backend access-key setting.
+- Run the GitHub Actions workflow named Deploy Dreamstar ZeroGPU Space. It uploads the combined Space files automatically.
+- Frontend default API URL is https://asadullah89-dreamstar-ai-studio-gpu.hf.space/api/generate.
 - Call POST /api/test-engine with X-API-Key and an optional JSON prompt. It attempts one approximately 5-second, 480p text-to-video sample.
-- This is only a connection proof. It does not support image-to-video or full 10–45 minute film rendering. A free ZeroGPU account has a small daily quota and a test may use most or all of it.
+- This is only a connection proof. It does not support reference-image animation or full 10–45 minute film rendering. Free ZeroGPU daily quota is limited; one test may use most or all of it.
 
 DEPLOYMENT CHECK:
 1. Deploy this repository as a Docker web service on a host that supports Docker and FFmpeg.
