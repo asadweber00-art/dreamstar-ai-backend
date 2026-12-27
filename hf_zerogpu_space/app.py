@@ -26,6 +26,8 @@ model_demo = gr.Interface(
     api_name="generate",
 )
 
+model_demo.queue()
+
 app = gr.mount_gradio_app(
     api,
     model_demo,
