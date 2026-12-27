@@ -98,11 +98,14 @@ def run_story_job(job_id, req, store, base_url, token, output_dir):
 
 def run_gradio_test(base_url, token, prompt, output_path):
     """Run one short ZeroGPU proof clip; this is not the feature-film renderer."""
-    if not base_url.startswith("hf-space://"):
-        raise ValueError("GPU test provider must use ENGINE_API_URL=hf-space://owner/space")
-    space_id=base_url[len("hf-space://"):].strip("/")
-    if not space_id or "/" not in space_id:
-        raise ValueError("Invalid Hugging Face Space ID; expected owner/space")
+    if base_url.startswith("gradio-local://"):
+        space_id="http://127.0.0.1:7860/studio"
+    elif base_url.startswith("hf-space://"):
+        space_id=base_url[len("hf-space://"):].strip("/")
+        if not space_id or "/" not in space_id:
+            raise ValueError("Invalid Hugging Face Space ID; expected owner/space")
+    else:
+        raise ValueError("GPU test provider must use gradio-local://studio or hf-space://owner/space")
     try:
         from gradio_client import Client
     except ImportError as exc:
