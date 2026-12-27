@@ -133,6 +133,36 @@
   });
 
 
+
+  $('testGpuEngine').addEventListener('click', async () => {
+    const raw = $('apiUrl').value.trim();
+    const key = $('apiToken').value.trim();
+    const result = $('connectionResult');
+    if (!raw) { result.textContent = 'Enter your backend API URL first.'; return; }
+    if (!key) { result.textContent = 'Enter the private backend access key first.'; return; }
+    try {
+      const parsed = new URL(raw);
+      const base = parsed.href.replace(/\\/api\\/generate\\/?$/, '').replace(/\\/$/, '');
+      result.textContent = 'Requesting one short GPU test. This may use most of the free daily ZeroGPU quota…';
+      const response = await fetch(base + '/api/test-engine', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-API-Key': key },
+        body: JSON.stringify({ prompt: 'A cinematic 3D animated fox walks through a glowing forest at sunrise, smooth camera movement, detailed character animation.' })
+      });
+      const data = await parseResponse(response);
+      if (!response.ok) throw new Error(data.detail || 'GPU test failed');
+      result.textContent = 'GPU test video generated successfully: ';
+      const link = document.createElement('a');
+      link.href = new URL(data.testVideoUrl, base).href;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      link.textContent = 'Watch 5-second test video';
+      result.appendChild(link);
+    } catch (error) {
+      result.textContent = 'GPU test failed: ' + (error.message || 'Unknown error');
+    }
+  });
+
   async function parseResponse(response) {
     const raw = await response.text();
     let data = {};
