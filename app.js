@@ -14,7 +14,7 @@
   let busy = false;
 
   const SETTINGS_KEY = 'dreamstar-ai-studio-settings-v1';
-  const DEFAULT_BACKEND_URL = 'https://asadullah89-dreamstar-ai-backend.hf.space/api/generate';
+  const DEFAULT_BACKEND_URL = 'https://asadullah89-dreamstar-ai-studio-gpu.hf.space/api/generate';
   const CREATIONS_KEY = 'dreamstar-ai-studio-creations-v1';
   const CHARACTER_KEY = 'dreamstar-ai-studio-character-bible-v1';
   const VOICE_KEY = 'dreamstar-ai-studio-voice-profiles-v1';
