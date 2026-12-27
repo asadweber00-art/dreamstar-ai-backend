@@ -18,23 +18,32 @@ jobs:
         with:
           node-version: "20"
       - run: node --check app.js
-      - name: Verify feature-film planning and character continuity
+      - name: Verify all feature-film durations and character continuity
         run: |
           python - <<'PY'
           import os, tempfile
           os.environ["OUTPUT_DIR"] = os.path.join(tempfile.gettempdir(), "dreamstar-ci-generated")
           from dreamstar_engine.planner import make_scene_plan
           from dreamstar_engine.app import GenerateRequest
-          for minutes, expected in ((30, 180), (45, 270)):
-              scenes = make_scene_plan("Sheru and Bunty save their village", minutes, 10,
-                  "Sheru: golden lion cub, red scarf. Bunty: blue rabbit, yellow jacket.")
-              assert len(scenes) == expected, (minutes, len(scenes))
+          character_bible = "Sheru: golden lion cub, red scarf. Bunty: blue rabbit, yellow jacket."
+          for minutes in (10, 15, 20, 25, 30, 35, 40, 45):
+              scenes = make_scene_plan("Sheru and Bunty save their village", minutes, 10, character_bible)
+              expected = minutes * 6
+              assert len(scenes) == expected, (minutes, len(scenes), expected)
+              assert sum(s["durationSeconds"] for s in scenes) == minutes * 60
               assert len({s["prompt"] for s in scenes}) == expected, "Scene prompts must be unique"
               assert all("Sheru" in s["prompt"] and "Bunty" in s["prompt"] for s in scenes)
-              print(f"{minutes}-minute plan: {expected} unique scenes passed")
+              assert all("red scarf" in s["prompt"] and "yellow jacket" in s["prompt"] for s in scenes)
+              assert all(s["sceneNumber"] == i + 1 for i, s in enumerate(scenes))
+              print(f"{minutes}-minute plan: {expected} unique scenes and continuity anchors passed")
           req = GenerateRequest(prompt="test film", storyDurationMinutes=45, quality="4k",
               characterBible="Keep Sheru's red scarf consistent.")
           assert req.storyDurationMinutes == 45 and req.quality == "4k"
           assert "Sheru" in req.characterBible
-          print("45-minute 4K API and character bible validation passed")
+          try:
+              GenerateRequest(prompt="test film", storyDurationMinutes=12)
+              raise AssertionError("Unsupported duration was accepted")
+          except ValueError:
+              pass
+          print("API duration validation and 4K output target passed")
           PY
