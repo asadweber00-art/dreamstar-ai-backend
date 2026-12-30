@@ -2,6 +2,7 @@ import os, uuid, threading, shutil, secrets, time, json, hmac, hashlib
 from collections import defaultdict, deque
 from pathlib import Path
 from typing import Optional, Literal
+import requests
 from fastapi import FastAPI, Header, HTTPException, Request, Query
 from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
@@ -127,18 +128,32 @@ def home():
             "qualityOptions":["720p","1080p","4k"],"defaultQuality":"4k",
             "mode":"multi-scene orchestration","apiAccess":"protected"}
 
+def inspect_production_provider():
+    if not ENGINE_API_URL or ENGINE_API_URL.startswith(("hf-space://","gradio-local://")):
+        return {"reachable":False,"ready":False,"model":None}
+    try:
+        response=requests.get(ENGINE_API_URL+"/health",timeout=3)
+        response.raise_for_status()
+        data=response.json()
+        return {"reachable":True,"ready":data.get("productionReady") is True,
+                "model":data.get("model") or data.get("provider")}
+    except Exception:
+        return {"reachable":False,"ready":False,"model":None}
+
 @app.get("/health")
 def health():
     ffmpeg=shutil.which("ffmpeg") is not None
+    provider=inspect_production_provider()
     return {"ok":True,"version":"0.4.3","engineConfigured":bool(ENGINE_API_URL),
             "engineProvider":("local-zerogpu-test" if ENGINE_API_URL.startswith("gradio-local://") else ("huggingface-zerogpu-test" if ENGINE_API_URL.startswith("hf-space://") else ("http" if ENGINE_API_URL else None))),
             "testEngineSupported":ENGINE_API_URL.startswith(("hf-space://","gradio-local://")),
             "accessKeyConfigured":bool(APP_ACCESS_KEY and len(APP_ACCESS_KEY)>=32),
             "ffmpeg":ffmpeg,"outputWritable":os.access(OUTPUT_DIR,os.W_OK),
-            "readyForRendering":bool(APP_ACCESS_KEY and len(APP_ACCESS_KEY)>=32 and ENGINE_API_URL and not ENGINE_API_URL.startswith(("hf-space://","gradio-local://")) and ffmpeg),
+            "readyForRendering":bool(APP_ACCESS_KEY and len(APP_ACCESS_KEY)>=32 and provider["reachable"] and provider["ready"] and ffmpeg),
             "audioConfigured":False,"voiceSynthesis":False,"musicGeneration":False,"soundEffectsGeneration":False,
             "referenceImageGeneration":False,"persistentStorageConfigured":os.getenv("PERSISTENT_STORAGE_CONFIGURED","false").lower()=="true",
             "productionProviderConfigured":bool(ENGINE_API_URL and not ENGINE_API_URL.startswith(("hf-space://","gradio-local://"))),
+            "providerReachable":provider["reachable"],"providerReady":provider["ready"],"providerModel":provider["model"],
             "note":"4K is an output/upscale target; native 4K depends on the connected GPU provider. A reachable compatible GPU provider is required. Voice/music/SFX synthesis is not implemented. Generated MP4 links are signed and expire after 24 hours; anyone holding an active link can view that video."}
 
 @app.post("/api/generate")
