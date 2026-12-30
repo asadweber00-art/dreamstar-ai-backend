@@ -18,12 +18,13 @@ The GitHub Pages website is intentionally public so visitors can open it. A publ
 - API documentation routes are disabled; security headers are added; public health output omits local database paths.
 - Prompt, image, and voice-profile payloads are validated and bounded.
 
-## Important remaining privacy limitation
-Generated MP4 files are served through `/generated` as public bearer links: anyone who obtains a complete unguessable video URL may open that video. Do not upload confidential or sensitive footage until authenticated, expiring download links are implemented. The health endpoint reports this limitation.
+## Generated video link protection
+Generated MP4 files are served only through HMAC-signed links that expire after 24 hours. The signature is tied to the relative file path and expiry, and files are restricted to the generated-output directory. Anyone holding an active signed link can view that video until it expires; do not treat these links as private to a named account. The signing key is the server-side APP_ACCESS_KEY and must remain secret.
 
 ## Before first production launch
 1. Configure a strong `APP_ACCESS_KEY` and exact CORS origins in the backend host.
 2. Keep the repository's Hugging Face write token in GitHub Actions Secrets as `HF_TOKEN`.
 3. Review GitHub collaborators and remove anyone who does not need write access.
-4. Verify the deployed backend rejects requests with no key and with a wrong key.
-5. Verify the real GPU provider and storage are operational before enabling public generation.
+4. Confirm APP_ACCESS_KEY is configured in the backend host; otherwise protected API calls and signed video delivery fail closed.
+5. Verify the deployed backend rejects requests with no key and with a wrong key, and that unsigned/expired video links are rejected.
+6. Verify the real GPU provider and storage are operational before enabling public generation.
