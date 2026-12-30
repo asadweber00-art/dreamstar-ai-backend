@@ -24,7 +24,7 @@ ALLOWED_ORIGINS=[x.strip().rstrip("/") for x in os.getenv(
 
 app=FastAPI(
     title="Dreamstar AI Studio — Feature Film Engine",
-    version="0.4.2",
+    version="0.4.3",
     docs_url=None,
     redoc_url=None,
     openapi_url=None,
@@ -122,7 +122,7 @@ def authorize(key, request: Request):
 
 @app.get("/")
 def home():
-    return {"name":"Dreamstar AI Studio Feature Film Engine","version":"0.4.2",
+    return {"name":"Dreamstar AI Studio Feature Film Engine","version":"0.4.3",
             "targetMinutes":"10–45","supportedMinutes":[10,15,20,25,30,35,40,45],
             "qualityOptions":["720p","1080p","4k"],"defaultQuality":"4k",
             "mode":"multi-scene orchestration","apiAccess":"protected"}
@@ -161,6 +161,18 @@ def status(job_id:str,request:Request,x_api_key:Optional[str]=Header(default=Non
         relative=video_url[len("/generated/"):]
         result["videoUrl"]=signed_video_url(relative)
     return result
+
+@app.post("/api/resume/{job_id}")
+def resume_job(job_id:str,request:Request,x_api_key:Optional[str]=Header(default=None)):
+    authorize(x_api_key,request)
+    if not ENGINE_API_URL or ENGINE_API_URL.startswith(("hf-space://","gradio-local://")):
+        raise HTTPException(503,"A production GPU provider is required to resume feature-film jobs.")
+    payload=store.resume(job_id)
+    if payload is None:
+        raise HTTPException(409,"This job is not available to resume. Only failed jobs can be resumed.")
+    thread=threading.Thread(target=run_story_job,args=(job_id,payload,store,ENGINE_API_URL,ENGINE_ACCESS_TOKEN,str(OUTPUT_DIR)),daemon=True)
+    thread.start()
+    return {"jobId":job_id,"status":"queued","message":"Resume started; saved scenes will be reused when persistent storage is available."}
 
 @app.get("/generated/{file_path:path}")
 def generated_video(file_path: str, expires: int=Query(...), signature: str=Query(...)):
