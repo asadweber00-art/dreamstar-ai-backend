@@ -173,7 +173,7 @@ def generated_video(file_path: str, expires: int=Query(...), signature: str=Quer
     relative=Path(file_path)
     if relative.is_absolute() or ".." in relative.parts or relative.suffix.lower()!=".mp4":
         raise HTTPException(404,"Video not found")
-    message=(' + 'relative.as_posix() + ' + ':' + ' + str(expires)).encode()
+    message=f"{relative.as_posix()}:{expires}".encode()
     expected=hmac.new(APP_ACCESS_KEY.encode(),message,hashlib.sha256).hexdigest()
     if not isinstance(signature,str) or not secrets.compare_digest(signature,expected):
         raise HTTPException(403,"Invalid video link")
