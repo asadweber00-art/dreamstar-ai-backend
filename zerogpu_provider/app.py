@@ -12,18 +12,19 @@ NEGATIVE_PROMPT = (
     "text, subtitles, watermark, flicker, poor anatomy"
 )
 
-# ZeroGPU expects model initialization at module scope.
+# Hugging Face ZeroGPU uses CUDA emulation during startup; place the pipeline
+# on CUDA at module scope so the real GPU is ready inside the decorated call.
 vae = AutoencoderKLWan.from_pretrained(
     MODEL_ID, subfolder="vae", torch_dtype=torch.float32
 )
 pipe = WanPipeline.from_pretrained(
     MODEL_ID, vae=vae, torch_dtype=torch.bfloat16
 )
+pipe.to("cuda")
+
+
 @spaces.GPU(duration=180)
 def generate(prompt: str):
-    # ZeroGPU allocates the GPU only while this decorated function runs.
-    # Keep the pipeline on CPU at Space startup and move it after allocation.
-    pipe.to("cuda")
     prompt = (prompt or "").strip()
     if len(prompt) < 3:
         raise gr.Error("Please enter a descriptive prompt.")
