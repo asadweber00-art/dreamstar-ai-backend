@@ -8,7 +8,7 @@ import uuid
 from pathlib import Path
 
 import torch
-from diffusers import AutoencoderKLWan, UniPCMultistepScheduler, WanImageToVideoPipeline, WanPipeline
+from diffusers import UniPCMultistepScheduler, WanPipeline
 from diffusers.utils import export_to_video
 from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import FileResponse
@@ -57,21 +57,14 @@ def decode_reference_image(value):
         raise HTTPException(422, "Reference image could not be decoded.") from exc
 
 
-def get_pipeline(with_image: bool):
+def get_pipeline():
     global _pipe, _pipe_kind
-    kind = "i2v" if with_image else "t2v"
+    kind = "t2v"
     if _pipe is not None and _pipe_kind == kind:
         return _pipe
-    if _pipe is not None:
-        del _pipe
-        _pipe = None
-        if torch.cuda.is_available():
-            torch.cuda.empty_cache()
-    dtype = torch.bfloat16 if torch.cuda.is_available() else torch.float32
-    if with_image:
-        pipe = WanImageToVideoPipeline.from_pretrained(MODEL_ID, torch_dtype=dtype)
-    else:
-        pipe = WanPipeline.from_pretrained(MODEL_ID, torch_dtype=dtype)
+    dtype = torch.bfloat16
+    vae = AutoencoderKLWan.from_pretrained(MODEL_ID, subfolder="vae", torch_dtype=torch.float32)
+    pipe = WanPipeline.from_pretrained(MODEL_ID, vae=vae, torch_dtype=dtype)
     pipe.scheduler = UniPCMultistepScheduler.from_config(pipe.scheduler.config, flow_shift=5.0)
     if CPU_OFFLOAD and torch.cuda.is_available():
         pipe.enable_model_cpu_offload()
@@ -103,7 +96,7 @@ def health():
         "model": MODEL_ID,
         "gpuAvailable": torch.cuda.is_available(),
         "gpuName": torch.cuda.get_device_name(0) if torch.cuda.is_available() else None,
-        "referenceImageSupported": True,
+        "referenceImageSupported": False,\n        "referenceImageNote": "Image-to-video will be enabled after the official native TI2V inference path is integrated and tested.",
         "sourceResolution": "up to 1280x704 landscape / 704x1280 portrait",
         "steps": STEPS,
         "productionReady": bool(API_KEY and len(API_KEY) >= 32 and torch.cuda.is_available()),
@@ -126,13 +119,13 @@ def generate(payload: dict, request: Request, authorization: str | None = Header
     if not torch.cuda.is_available():
         raise HTTPException(503, "Wan2.2 requires a CUDA GPU; CPU-only rendering is disabled.")
 
-    reference = decode_reference_image(payload["image"]) if payload.get("image") else None
+    if payload.get("image"):\n        raise HTTPException(501, "Reference-image generation is not enabled in this Diffusers T2V test adapter yet.")
     filename = f"{uuid.uuid4().hex}.mp4"
     target = OUTPUT_DIR / filename
 
     try:
         with _pipe_lock, torch.inference_mode():
-            pipe = get_pipeline(reference is not None)
+            pipe = get_pipeline()
             mod_value = pipe.vae_scale_factor_spatial * pipe.transformer.config.patch_size[1]
             width, height = output_size(ratio, mod_value)
             if reference is not None:
