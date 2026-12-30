@@ -19,11 +19,11 @@ vae = AutoencoderKLWan.from_pretrained(
 pipe = WanPipeline.from_pretrained(
     MODEL_ID, vae=vae, torch_dtype=torch.bfloat16
 )
-pipe.to("cuda")
-
-
 @spaces.GPU(duration=180)
 def generate(prompt: str):
+    # ZeroGPU allocates the GPU only while this decorated function runs.
+    # Keep the pipeline on CPU at Space startup and move it after allocation.
+    pipe.to("cuda")
     prompt = (prompt or "").strip()
     if len(prompt) < 3:
         raise gr.Error("Please enter a descriptive prompt.")
