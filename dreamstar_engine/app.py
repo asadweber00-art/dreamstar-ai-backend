@@ -130,13 +130,15 @@ def home():
 @app.get("/health")
 def health():
     ffmpeg=shutil.which("ffmpeg") is not None
-    return {"ok":True,"version":"0.4.2","engineConfigured":bool(ENGINE_API_URL),
+    return {"ok":True,"version":"0.4.3","engineConfigured":bool(ENGINE_API_URL),
             "engineProvider":("local-zerogpu-test" if ENGINE_API_URL.startswith("gradio-local://") else ("huggingface-zerogpu-test" if ENGINE_API_URL.startswith("hf-space://") else ("http" if ENGINE_API_URL else None))),
             "testEngineSupported":ENGINE_API_URL.startswith(("hf-space://","gradio-local://")),
             "accessKeyConfigured":bool(APP_ACCESS_KEY and len(APP_ACCESS_KEY)>=32),
             "ffmpeg":ffmpeg,"outputWritable":os.access(OUTPUT_DIR,os.W_OK),
             "readyForRendering":bool(APP_ACCESS_KEY and len(APP_ACCESS_KEY)>=32 and ENGINE_API_URL and not ENGINE_API_URL.startswith(("hf-space://","gradio-local://")) and ffmpeg),
             "audioConfigured":False,"voiceSynthesis":False,"musicGeneration":False,"soundEffectsGeneration":False,
+            "referenceImageGeneration":False,"persistentStorageConfigured":os.getenv("PERSISTENT_STORAGE_CONFIGURED","false").lower()=="true",
+            "productionProviderConfigured":bool(ENGINE_API_URL and not ENGINE_API_URL.startswith(("hf-space://","gradio-local://"))),
             "note":"4K is an output/upscale target; native 4K depends on the connected GPU provider. A reachable compatible GPU provider is required. Voice/music/SFX synthesis is not implemented. Generated MP4 links are signed and expire after 24 hours; anyone holding an active link can view that video."}
 
 @app.post("/api/generate")
