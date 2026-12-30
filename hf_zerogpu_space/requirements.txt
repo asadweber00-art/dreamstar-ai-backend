@@ -5,8 +5,8 @@ requests>=2.32,<3.0
 gradio_client>=1.0
 gradio>=6.0,<7.0
 spaces>=0.41
-diffusers>=0.35
-transformers>=4.49
+git+https://github.com/huggingface/diffusers.git
+transformers>=4.57,<5.0
 accelerate>=1.2
 ftfy
 imageio[ffmpeg]
