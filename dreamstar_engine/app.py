@@ -140,27 +140,51 @@ def inspect_production_provider():
     except Exception:
         return {"reachable":False,"ready":False,"model":None}
 
+def production_readiness_blockers():
+    provider=inspect_production_provider()
+    blockers=[]
+    if not APP_ACCESS_KEY or len(APP_ACCESS_KEY)<32:
+        blockers.append("APP_ACCESS_KEY must be configured with at least 32 characters")
+    if not ENGINE_API_URL:
+        blockers.append("production GPU provider URL is not configured")
+    elif ENGINE_API_URL.startswith(("hf-space://","gradio-local://")):
+        blockers.append("current provider is test-only, not a production renderer")
+    if not provider["reachable"]:
+        blockers.append("production GPU provider is unreachable")
+    elif not provider["ready"]:
+        blockers.append("production GPU provider reports not ready")
+    if shutil.which("ffmpeg") is None:
+        blockers.append("FFmpeg is missing")
+    if not os.access(OUTPUT_DIR,os.W_OK):
+        blockers.append("output directory is not writable")
+    if os.getenv("PERSISTENT_STORAGE_CONFIGURED","false").lower()!="true":
+        blockers.append("persistent storage is not confirmed")
+    return blockers,provider
+
 @app.get("/health")
 def health():
     ffmpeg=shutil.which("ffmpeg") is not None
-    provider=inspect_production_provider()
-    return {"ok":True,"version":"0.4.4","engineConfigured":bool(ENGINE_API_URL),
+    blockers,provider=production_readiness_blockers()
+    persistent=os.getenv("PERSISTENT_STORAGE_CONFIGURED","false").lower()=="true"
+    return {"ok":True,"version":"0.4.5","engineConfigured":bool(ENGINE_API_URL),
             "engineProvider":("local-zerogpu-test" if ENGINE_API_URL.startswith("gradio-local://") else ("huggingface-zerogpu-test" if ENGINE_API_URL.startswith("hf-space://") else ("http" if ENGINE_API_URL else None))),
             "testEngineSupported":ENGINE_API_URL.startswith(("hf-space://","gradio-local://")),
             "accessKeyConfigured":bool(APP_ACCESS_KEY and len(APP_ACCESS_KEY)>=32),
             "ffmpeg":ffmpeg,"outputWritable":os.access(OUTPUT_DIR,os.W_OK),
-            "readyForRendering":bool(APP_ACCESS_KEY and len(APP_ACCESS_KEY)>=32 and provider["reachable"] and provider["ready"] and ffmpeg),
+            "readyForRendering":not blockers,
             "audioConfigured":False,"voiceSynthesis":False,"musicGeneration":False,"soundEffectsGeneration":False,
-            "referenceImageGeneration":False,"persistentStorageConfigured":os.getenv("PERSISTENT_STORAGE_CONFIGURED","false").lower()=="true",
+            "referenceImageGeneration":False,"persistentStorageConfigured":persistent,
             "productionProviderConfigured":bool(ENGINE_API_URL and not ENGINE_API_URL.startswith(("hf-space://","gradio-local://"))),
             "providerReachable":provider["reachable"],"providerReady":provider["ready"],"providerModel":provider["model"],
-            "note":"4K is an output/upscale target; native 4K depends on the connected GPU provider. A reachable compatible GPU provider is required. Voice/music/SFX synthesis is not implemented. Generated MP4 links are signed and expire after 24 hours; anyone holding an active link can view that video."}
+            "readinessBlockers":blockers,
+            "note":"4K is an output/upscale target; native 4K depends on the connected GPU provider. Voice/music/SFX synthesis is not implemented. Generated MP4 links are signed and expire after 24 hours; anyone holding an active link can view that video."}
 
 @app.post("/api/generate")
 def generate(req:GenerateRequest,request:Request,x_api_key:Optional[str]=Header(default=None)):
     authorize(x_api_key,request)
-    if not ENGINE_API_URL: raise HTTPException(503,"GPU provider is not connected; set ENGINE_API_URL.")
-    if ENGINE_API_URL.startswith(("hf-space://","gradio-local://")): raise HTTPException(503,"The configured ZeroGPU adapter is a short test only; full 10–45 minute rendering is not enabled on this provider.")
+    blockers,_=production_readiness_blockers()
+    if blockers:
+        raise HTTPException(503,"Production rendering is blocked: "+"; ".join(blockers))
     job_id=str(uuid.uuid4()); payload=req.model_dump()
     store.create(job_id,payload)
     thread=threading.Thread(target=run_story_job,args=(job_id,payload,store,ENGINE_API_URL,ENGINE_ACCESS_TOKEN,str(OUTPUT_DIR)),daemon=True)
@@ -182,8 +206,9 @@ def status(job_id:str,request:Request,x_api_key:Optional[str]=Header(default=Non
 @app.post("/api/resume/{job_id}")
 def resume_job(job_id:str,request:Request,x_api_key:Optional[str]=Header(default=None)):
     authorize(x_api_key,request)
-    if not ENGINE_API_URL or ENGINE_API_URL.startswith(("hf-space://","gradio-local://")):
-        raise HTTPException(503,"A production GPU provider is required to resume feature-film jobs.")
+    blockers,_=production_readiness_blockers()
+    if blockers:
+        raise HTTPException(503,"Production rendering is blocked: "+"; ".join(blockers))
     payload=store.resume(job_id)
     if payload is None:
         raise HTTPException(409,"This job is not available to resume. Only failed jobs can be resumed.")
