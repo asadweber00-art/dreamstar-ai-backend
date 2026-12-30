@@ -9,6 +9,9 @@ on:
       - 'dreamstar_engine/**'
       - '.github/workflows/deploy-zero-gpu-space.yml'
 
+permissions:
+  contents: read
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
