@@ -24,7 +24,7 @@ pipe = HunyuanVideo15Pipeline.from_pretrained(
 pipe_lock = threading.Lock()
 
 
-@spaces.GPU(duration=120)
+@spaces.GPU(duration=110)
 def generate(prompt: str):
     prompt = (prompt or "").strip()
     if len(prompt) < 3:
