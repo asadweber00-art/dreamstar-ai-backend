@@ -25,7 +25,7 @@ ALLOWED_ORIGINS=[x.strip().rstrip("/") for x in os.getenv(
 
 app=FastAPI(
     title="Dreamstar AI Studio — Feature Film Engine",
-    version="0.4.4",
+    version="0.4.5",
     docs_url=None,
     redoc_url=None,
     openapi_url=None,
@@ -123,7 +123,7 @@ def authorize(key, request: Request):
 
 @app.get("/")
 def home():
-    return {"name":"Dreamstar AI Studio Feature Film Engine","version":"0.4.4",
+    return {"name":"Dreamstar AI Studio Feature Film Engine","version":"0.4.5",
             "targetMinutes":"10–45","supportedMinutes":[10,15,20,25,30,35,40,45],
             "qualityOptions":["720p","1080p","4k"],"defaultQuality":"4k",
             "mode":"multi-scene orchestration","apiAccess":"protected"}
