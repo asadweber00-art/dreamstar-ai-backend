@@ -163,6 +163,38 @@
     }
   });
 
+  $('resumeLastJob').addEventListener('click', async () => {
+    const settings = readJson(SETTINGS_KEY, {});
+    const jobId = localStorage.getItem('dreamstar-last-job-id');
+    const result = $('connectionResult');
+    if (!settings.apiUrl || !jobId) { result.textContent = 'No saved film job is available to resume on this browser.'; return; }
+    const base = settings.apiUrl.replace(/\\/api\\/generate\\/?$/, '').replace(/\\/$/, '');
+    const headers = settings.apiToken ? { 'X-API-Key': settings.apiToken } : {};
+    try {
+      result.textContent = 'Requesting resume for the last failed film…';
+      const response = await fetch(base + '/api/resume/' + encodeURIComponent(jobId), { method: 'POST', headers });
+      await parseResponse(response);
+      const deadline = Date.now() + 36 * 60 * 60 * 1000;
+      while (Date.now() < deadline) {
+        await new Promise(resolve => setTimeout(resolve, 10000));
+        const statusResponse = await fetch(base + '/api/status/' + encodeURIComponent(jobId), { headers });
+        const state = await parseResponse(statusResponse);
+        if (state.status === 'failed') throw new Error(state.error || 'Film resume failed.');
+        if (state.status === 'completed' && state.videoUrl) {
+          const resolved = new URL(state.videoUrl, base + '/').href;
+          localStorage.removeItem('dreamstar-last-job-id');
+          renderVideoResult(resolved, 'Resumed Dreamstar feature film', { quality: '4k', ratio: '16:9', sceneSeconds: 10, storyDurationMinutes: 30 }, false);
+          result.textContent = 'Film resumed and completed successfully.';
+          return;
+        }
+        result.textContent = 'Resume progress: ' + (state.progress || 0) + '% · ' + (state.completedScenes || 0) + '/' + (state.totalScenes || '?') + ' scenes.';
+      }
+      throw new Error('Resume is still processing. Keep the job ID and check again later.');
+    } catch (error) {
+      result.textContent = 'Resume failed: ' + (error.message || 'Unknown error');
+    }
+  });
+
   async function parseResponse(response) {
     const raw = await response.text();
     let data = {};
@@ -285,6 +317,7 @@
       let data = await parseResponse(response);
       if (data.jobId || data.job_id) {
         const jobId = data.jobId || data.job_id;
+        localStorage.setItem('dreamstar-last-job-id', jobId);
         const base = settings.apiUrl.replace(/\/api\/generate\/?$/, '').replace(/\/$/, '');
         setResult('Feature film queued', `Job ${jobId}: ${data.plannedScenes || 'multiple'} scenes planned. Tracking progress…`, '…');
         const deadline = Date.now() + 36 * 60 * 60 * 1000;
@@ -297,6 +330,7 @@
           if (state.status === 'failed') throw new Error(state.error || 'Generation failed.');
           if (state.status === 'completed' && state.videoUrl) {
             const resolved = new URL(state.videoUrl, base + '/').href;
+            localStorage.removeItem('dreamstar-last-job-id');
             renderVideoResult(resolved, prompt, payload, false);
             return;
           }
