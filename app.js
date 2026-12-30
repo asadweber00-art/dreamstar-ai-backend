@@ -125,8 +125,8 @@
       const response = await fetch(base + '/health', { headers: { 'Accept': 'application/json' } });
       const data = await parseResponse(response);
       result.textContent = data.readyForRendering
-        ? 'Backend online. GPU provider and FFmpeg are configured.'
-        : 'Backend online, but rendering is NOT ready. GPU provider: ' + (data.engineConfigured ? 'configured' : 'missing') + '; FFmpeg: ' + (data.ffmpeg ? 'available' : 'missing') + '.';
+        ? 'Backend online. Production GPU provider and FFmpeg are configured.'
+        : 'Backend online, rendering is NOT ready. Production GPU: ' + (data.productionProviderConfigured ? 'configured' : 'not connected') + '; test adapter: ' + (data.testEngineSupported ? 'yes' : 'no') + '; FFmpeg: ' + (data.ffmpeg ? 'available' : 'missing') + '.';
     } catch (error) {
       result.textContent = 'Connection test failed: ' + (error.message || 'Unknown error');
     }
@@ -168,7 +168,7 @@
     const jobId = localStorage.getItem('dreamstar-last-job-id');
     const result = $('connectionResult');
     if (!settings.apiUrl || !jobId) { result.textContent = 'No saved film job is available to resume on this browser.'; return; }
-    const base = settings.apiUrl.replace(/\\/api\\/generate\\/?$/, '').replace(/\\/$/, '');
+    const base = settings.apiUrl.replace('/api/generate', '').replace(/\/$/, '');
     const headers = settings.apiToken ? { 'X-API-Key': settings.apiToken } : {};
     try {
       result.textContent = 'Requesting resume for the last failed film…';
