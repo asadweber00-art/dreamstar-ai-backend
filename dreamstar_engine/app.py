@@ -1,7 +1,8 @@
-import os, uuid, threading, shutil
+import os, uuid, threading, shutil, secrets, time, json
+from collections import defaultdict, deque
 from pathlib import Path
 from typing import Optional, Literal
-from fastapi import FastAPI, Header, HTTPException
+from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
@@ -14,11 +15,49 @@ ENGINE_ACCESS_TOKEN=os.getenv("ENGINE_ACCESS_TOKEN","")
 OUTPUT_DIR=Path(os.getenv("OUTPUT_DIR","/data/generated"))
 OUTPUT_DIR.mkdir(parents=True,exist_ok=True)
 DB_PATH=os.getenv("JOB_DB_PATH",str(OUTPUT_DIR/"jobs.sqlite3"))
-app=FastAPI(title="Dreamstar AI Studio — Feature Film Engine",version="0.4.1")
-app.add_middleware(CORSMiddleware,allow_origins=["*"],allow_methods=["*"],allow_headers=["*"])
+
+# Set CORS_ALLOWED_ORIGINS to a comma-separated list if the frontend uses a
+# custom domain. The public GitHub Pages origin is the only default browser origin.
+ALLOWED_ORIGINS=[x.strip().rstrip("/") for x in os.getenv(
+    "CORS_ALLOWED_ORIGINS","https://asadweber00-art.github.io"
+).split(",") if x.strip()]
+
+app=FastAPI(
+    title="Dreamstar AI Studio — Feature Film Engine",
+    version="0.4.2",
+    docs_url=None,
+    redoc_url=None,
+    openapi_url=None,
+)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=ALLOWED_ORIGINS,
+    allow_methods=["GET","POST","OPTIONS"],
+    allow_headers=["Content-Type","X-API-Key","Accept"],
+    allow_credentials=False,
+    max_age=600,
+)
+
+# Add browser security headers to API and health responses.
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response=await call_next(request)
+    response.headers["X-Content-Type-Options"]="nosniff"
+    response.headers["X-Frame-Options"]="DENY"
+    response.headers["Referrer-Policy"]="strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"]="camera=(), microphone=(), geolocation=()"
+    response.headers["Cache-Control"]="no-store"
+    return response
+
 app.mount("/generated",StaticFiles(directory=str(OUTPUT_DIR)),name="generated")
 store=JobStore(DB_PATH)
 store.mark_interrupted_jobs()
+
+# Basic per-client throttle for repeated invalid API-key attempts.
+_auth_failures=defaultdict(deque)
+_auth_lock=threading.Lock()
+_AUTH_WINDOW_SECONDS=900
+_AUTH_MAX_FAILURES=10
 
 class GenerateRequest(BaseModel):
     prompt: str=Field(min_length=3,max_length=50000)
@@ -42,35 +81,56 @@ class GenerateRequest(BaseModel):
     def one_image_only(cls,v):
         if v and not (v.startswith("data:image/") or v.startswith("https://")):
             raise ValueError("image must be one image data URL or HTTPS URL")
+        if v and len(v)>14*1024*1024:
+            raise ValueError("image payload exceeds the 10 MB upload limit")
         return v
 
-def authorize(key):
-    # Fail closed: never expose generation or job status publicly without a configured key.
-    if not APP_ACCESS_KEY:
-        raise HTTPException(503,"Backend access is not configured; set APP_ACCESS_KEY before enabling API access.")
-    if key != APP_ACCESS_KEY:
-        raise HTTPException(401,"Invalid API key")
+    @field_validator("voiceProfiles")
+    @classmethod
+    def limit_voice_profiles(cls,v):
+        if v is not None and len(json.dumps(v,ensure_ascii=False))>20000:
+            raise ValueError("voiceProfiles payload is too large")
+        return v
+
+def authorize(key, request: Request):
+    # Fail closed: no generation/status access until a strong server-side key exists.
+    if not APP_ACCESS_KEY or len(APP_ACCESS_KEY)<32:
+        raise HTTPException(503,"Backend access is not securely configured; set a random APP_ACCESS_KEY of at least 32 characters.")
+    client_ip=request.client.host if request.client else "unknown"
+    now=time.time()
+    with _auth_lock:
+        attempts=_auth_failures[client_ip]
+        while attempts and now-attempts[0]>_AUTH_WINDOW_SECONDS:
+            attempts.popleft()
+        if len(attempts)>=_AUTH_MAX_FAILURES:
+            raise HTTPException(429,"Too many failed authentication attempts. Try again later.")
+        if not isinstance(key,str) or not secrets.compare_digest(key,APP_ACCESS_KEY):
+            attempts.append(now)
+            raise HTTPException(401,"Invalid API key")
+        attempts.clear()
 
 @app.get("/")
 def home():
-    return {"name":"Dreamstar AI Studio Feature Film Engine","version":"0.4.1",
-            "targetMinutes":"10–45","supportedMinutes":[10,15,20,25,30,35,40,45],"qualityOptions":["720p","1080p","4k"],
-            "defaultQuality":"4k","mode":"multi-scene orchestration"}
+    return {"name":"Dreamstar AI Studio Feature Film Engine","version":"0.4.2",
+            "targetMinutes":"10–45","supportedMinutes":[10,15,20,25,30,35,40,45],
+            "qualityOptions":["720p","1080p","4k"],"defaultQuality":"4k",
+            "mode":"multi-scene orchestration","apiAccess":"protected"}
 
 @app.get("/health")
 def health():
     ffmpeg=shutil.which("ffmpeg") is not None
-    return {"ok":True,"version":"0.4.1","engineConfigured":bool(ENGINE_API_URL),
+    return {"ok":True,"version":"0.4.2","engineConfigured":bool(ENGINE_API_URL),
             "engineProvider":("local-zerogpu-test" if ENGINE_API_URL.startswith("gradio-local://") else ("huggingface-zerogpu-test" if ENGINE_API_URL.startswith("hf-space://") else ("http" if ENGINE_API_URL else None))),
             "testEngineSupported":ENGINE_API_URL.startswith(("hf-space://","gradio-local://")),
-            "accessKeyConfigured":bool(APP_ACCESS_KEY),
+            "accessKeyConfigured":bool(APP_ACCESS_KEY and len(APP_ACCESS_KEY)>=32),
             "ffmpeg":ffmpeg,"outputWritable":os.access(OUTPUT_DIR,os.W_OK),
-            "jobDatabase":DB_PATH,"readyForRendering":bool(APP_ACCESS_KEY and ENGINE_API_URL and not ENGINE_API_URL.startswith(("hf-space://","gradio-local://")) and ffmpeg),
-            "audioConfigured":False,"voiceSynthesis":False,"musicGeneration":False,"soundEffectsGeneration":False,"note":"4K is an output/upscale target; native 4K depends on the connected GPU provider. A reachable compatible GPU provider is required. Voice/music/SFX synthesis is not implemented."}
+            "readyForRendering":bool(APP_ACCESS_KEY and len(APP_ACCESS_KEY)>=32 and ENGINE_API_URL and not ENGINE_API_URL.startswith(("hf-space://","gradio-local://")) and ffmpeg),
+            "audioConfigured":False,"voiceSynthesis":False,"musicGeneration":False,"soundEffectsGeneration":False,
+            "note":"4K is an output/upscale target; native 4K depends on the connected GPU provider. A reachable compatible GPU provider is required. Voice/music/SFX synthesis is not implemented. Generated video URLs are currently accessible to anyone who has the unguessable link."}
 
 @app.post("/api/generate")
-def generate(req:GenerateRequest,x_api_key:Optional[str]=Header(default=None)):
-    authorize(x_api_key)
+def generate(req:GenerateRequest,request:Request,x_api_key:Optional[str]=Header(default=None)):
+    authorize(x_api_key,request)
     if not ENGINE_API_URL: raise HTTPException(503,"GPU provider is not connected; set ENGINE_API_URL.")
     if ENGINE_API_URL.startswith(("hf-space://","gradio-local://")): raise HTTPException(503,"The configured ZeroGPU adapter is a short test only; full 10–45 minute rendering is not enabled on this provider.")
     job_id=str(uuid.uuid4()); payload=req.model_dump()
@@ -81,15 +141,14 @@ def generate(req:GenerateRequest,x_api_key:Optional[str]=Header(default=None)):
     return {"jobId":job_id,"status":"queued","plannedMinutes":req.storyDurationMinutes,"plannedScenes":scenes,"quality":req.quality}
 
 @app.get("/api/status/{job_id}")
-def status(job_id:str,x_api_key:Optional[str]=Header(default=None)):
-    authorize(x_api_key); item=store.get(job_id)
+def status(job_id:str,request:Request,x_api_key:Optional[str]=Header(default=None)):
+    authorize(x_api_key,request); item=store.get(job_id)
     if not item: raise HTTPException(404,"Job not found")
     return item
 
-
 @app.post("/api/test-engine")
-def test_engine(payload: dict, x_api_key:Optional[str]=Header(default=None)):
-    authorize(x_api_key)
+def test_engine(payload: dict,request:Request,x_api_key:Optional[str]=Header(default=None)):
+    authorize(x_api_key,request)
     if not ENGINE_API_URL.startswith(("hf-space://","gradio-local://")):
         raise HTTPException(503,"ZeroGPU test provider is not configured.")
     prompt=payload.get("prompt") or "A cinematic 3D animated fox walks through a glowing forest at sunrise, smooth camera movement, detailed character animation."
@@ -99,7 +158,8 @@ def test_engine(payload: dict, x_api_key:Optional[str]=Header(default=None)):
     target=OUTPUT_DIR/"engine-tests"/(test_id+".mp4")
     try:
         run_gradio_test(ENGINE_API_URL,ENGINE_ACCESS_TOKEN,prompt,str(target))
-    except Exception as exc:
-        raise HTTPException(502,f"ZeroGPU test failed: {exc}")
+    except Exception:
+        # Do not return provider internals, tokens, or upstream exception details to public clients.
+        raise HTTPException(502,"ZeroGPU test failed. Check the private backend logs.")
     return {"ok":True,"status":"completed","testVideoUrl":f"/generated/engine-tests/{test_id}.mp4",
             "durationSeconds":5,"resolution":"832x480","mode":"proof-of-connection only"}
