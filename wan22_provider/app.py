@@ -10,7 +10,7 @@ from pathlib import Path
 import torch
 from diffusers import AutoencoderKLWan, UniPCMultistepScheduler, WanImageToVideoPipeline, WanPipeline
 from diffusers.utils import export_to_video
-from fastapi import FastAPI, Header, HTTPException
+from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import FileResponse
 from PIL import Image, UnidentifiedImageError
 
@@ -112,7 +112,7 @@ def health():
 
 
 @app.post("/generate")
-def generate(payload: dict, authorization: str | None = Header(default=None)):
+def generate(payload: dict, request: Request, authorization: str | None = Header(default=None)):
     authorize(authorization)
     prompt = payload.get("prompt")
     if not isinstance(prompt, str) or len(prompt.strip()) < 3 or len(prompt) > 50000:
@@ -165,7 +165,7 @@ def generate(payload: dict, authorization: str | None = Header(default=None)):
     if not target.is_file() or target.stat().st_size < 1024:
         target.unlink(missing_ok=True)
         raise HTTPException(502, "Wan2.2 did not produce a valid MP4 file.")
-    return {"status": "completed", "videoUrl": f"/videos/{filename}", "durationSeconds": duration,
+    return {"status": "completed", "videoUrl": str(request.base_url).rstrip("/") + f"/videos/{filename}", "durationSeconds": duration,
             "fps": 24, "width": width, "height": height, "model": MODEL_ID}
 
 
