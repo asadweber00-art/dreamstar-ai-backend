@@ -8,7 +8,7 @@ import uuid
 from pathlib import Path
 
 import torch
-from diffusers import UniPCMultistepScheduler, WanPipeline
+from diffusers import AutoencoderKLWan, UniPCMultistepScheduler, WanPipeline
 from diffusers.utils import export_to_video
 from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import FileResponse
