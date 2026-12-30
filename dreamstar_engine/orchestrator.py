@@ -36,6 +36,18 @@ def download(url, dest, token=""):
     if not Path(dest).is_file() or Path(dest).stat().st_size < 1024:
         raise RuntimeError("Provider returned an empty or invalid video file")
 
+def has_video_stream(path):
+    """Return True only when an existing scene file contains a readable video stream."""
+    try:
+        probe=subprocess.run(
+            ["ffprobe","-v","error","-select_streams","v:0","-show_entries","stream=codec_type",
+             "-of","default=noprint_wrappers=1:nokey=1",str(path)],
+            check=True,capture_output=True,text=True
+        )
+        return bool(probe.stdout.strip())
+    except Exception:
+        return False
+
 def has_audio_stream(path):
     probe=subprocess.run(
         ["ffprobe","-v","error","-select_streams","a:0","-show_entries","stream=codec_type",
@@ -79,14 +91,30 @@ def run_story_job(job_id, req, store, base_url, token, output_dir):
         total=len(scenes)
         store.update(job_id,status="running",totalScenes=total,message=f"Story planned: {total} scenes")
         clips=[]
+        output=work/"dreamstar_final.mp4"
+        if output.is_file() and output.stat().st_size >= 1024 and has_video_stream(output):
+            store.update(job_id,status="completed",progress=100,completedScenes=total,
+                         message="Recovered completed feature film",videoUrl=f"/generated/{job_id}/dreamstar_final.mp4")
+            return
+        if output.exists():
+            output.unlink()
         for idx,scene in enumerate(scenes):
+            clip=work/f"scene_{idx+1:04d}.mp4"
+            if clip.is_file() and clip.stat().st_size >= 1024 and has_video_stream(clip):
+                clips.append(clip)
+                done=len(clips)
+                store.update(job_id,status="running",completedScenes=done,totalScenes=total,
+                             progress=round(done/total*90,1),message=f"Resumed saved scene {done}/{total}")
+                continue
+            if clip.exists():
+                clip.unlink()
             payload={"prompt":scene["prompt"],"image":req.get("image"),"ratio":req["ratio"],
                      "duration":scene["durationSeconds"],"quality":("1080p" if req["quality"]=="4k" else req["quality"]),
                      "sceneNumber":scene["sceneNumber"],"totalScenes":total,
                      "storyDurationMinutes":req["storyDurationMinutes"],"storyBeat":scene["storyBeat"],
                      "characterBible":req.get("characterBible"),"voiceProfiles":req.get("voiceProfiles") or {}}
             url=call_gpu_engine(base_url,token,payload)
-            clip=work/f"scene_{idx+1:04d}.mp4"; download(url,clip,token); clips.append(clip)
+            download(url,clip,token); clips.append(clip)
             done=idx+1
             store.update(job_id,completedScenes=done,progress=round(done/total*90,1),message=f"Rendered scene {done}/{total}")
         store.update(job_id,message="Assembling final feature-length MP4",progress=92)
