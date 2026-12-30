@@ -19,6 +19,18 @@ jobs:
         with:
           node-version: "20"
       - run: node --check app.js
+      - name: Verify ZeroGPU runtime stays within 110 seconds
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          source = Path("zerogpu_provider/app.py").read_text()
+          match = re.search(r"@spaces\.GPU\(duration=(\d+)\)", source)
+          assert match, "ZeroGPU decorator is missing"
+          duration = int(match.group(1))
+          assert duration == 110, f"Expected 110-second ZeroGPU cap, found {duration}"
+          print(f"ZeroGPU runtime cap verified: {duration} seconds")
+          PY
       - name: Verify all feature-film durations and character continuity
         run: |
           python - <<'PY'
