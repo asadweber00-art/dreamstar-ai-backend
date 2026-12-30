@@ -1,0 +1,25 @@
+name: Build Wan2.2 Provider Container
+on:
+  push:
+    branches: [main]
+    paths:
+      - "wan22_provider/**"
+      - ".github/workflows/wan22-provider-image.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "wan22_provider/**"
+      - ".github/workflows/wan22-provider-image.yml"
+jobs:
+  docker-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build Wan2.2 provider image (no push)
+        uses: docker/build-push-action@v6
+        with:
+          context: ./wan22_provider
+          file: ./wan22_provider/Dockerfile
+          push: false
+          tags: dreamstar-wan22-provider:ci
