@@ -25,7 +25,7 @@ ALLOWED_ORIGINS=[x.strip().rstrip("/") for x in os.getenv(
 
 app=FastAPI(
     title="Dreamstar AI Studio — Feature Film Engine",
-    version="0.4.3",
+    version="0.4.4",
     docs_url=None,
     redoc_url=None,
     openapi_url=None,
@@ -123,7 +123,7 @@ def authorize(key, request: Request):
 
 @app.get("/")
 def home():
-    return {"name":"Dreamstar AI Studio Feature Film Engine","version":"0.4.3",
+    return {"name":"Dreamstar AI Studio Feature Film Engine","version":"0.4.4",
             "targetMinutes":"10–45","supportedMinutes":[10,15,20,25,30,35,40,45],
             "qualityOptions":["720p","1080p","4k"],"defaultQuality":"4k",
             "mode":"multi-scene orchestration","apiAccess":"protected"}
@@ -144,7 +144,7 @@ def inspect_production_provider():
 def health():
     ffmpeg=shutil.which("ffmpeg") is not None
     provider=inspect_production_provider()
-    return {"ok":True,"version":"0.4.3","engineConfigured":bool(ENGINE_API_URL),
+    return {"ok":True,"version":"0.4.4","engineConfigured":bool(ENGINE_API_URL),
             "engineProvider":("local-zerogpu-test" if ENGINE_API_URL.startswith("gradio-local://") else ("huggingface-zerogpu-test" if ENGINE_API_URL.startswith("hf-space://") else ("http" if ENGINE_API_URL else None))),
             "testEngineSupported":ENGINE_API_URL.startswith(("hf-space://","gradio-local://")),
             "accessKeyConfigured":bool(APP_ACCESS_KEY and len(APP_ACCESS_KEY)>=32),
