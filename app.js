@@ -126,7 +126,7 @@
       const data = await parseResponse(response);
       result.textContent = data.readyForRendering
         ? 'Backend online. Production GPU provider and FFmpeg are configured.'
-        : 'Backend online, rendering is NOT ready. Production GPU: ' + (data.productionProviderConfigured ? 'configured' : 'not connected') + '; test adapter: ' + (data.testEngineSupported ? 'yes' : 'no') + '; FFmpeg: ' + (data.ffmpeg ? 'available' : 'missing') + '.';
+        : 'Backend online, rendering is NOT ready. Production GPU: ' + (data.productionProviderConfigured ? 'configured' : 'not connected') + '; provider: ' + (data.providerReachable ? (data.providerReady ? 'online and ready' : 'online but not ready') : 'offline') + '; test adapter: ' + (data.testEngineSupported ? 'yes' : 'no') + '; FFmpeg: ' + (data.ffmpeg ? 'available' : 'missing') + '.';
     } catch (error) {
       result.textContent = 'Connection test failed: ' + (error.message || 'Unknown error');
     }
