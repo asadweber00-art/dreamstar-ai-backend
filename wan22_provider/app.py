@@ -96,7 +96,8 @@ def health():
         "model": MODEL_ID,
         "gpuAvailable": torch.cuda.is_available(),
         "gpuName": torch.cuda.get_device_name(0) if torch.cuda.is_available() else None,
-        "referenceImageSupported": False,\n        "referenceImageNote": "Image-to-video will be enabled after the official native TI2V inference path is integrated and tested.",
+        "referenceImageSupported": False,
+        "referenceImageNote": "Image-to-video will be enabled after the official native TI2V inference path is integrated and tested.",
         "sourceResolution": "up to 1280x704 landscape / 704x1280 portrait",
         "steps": STEPS,
         "productionReady": bool(API_KEY and len(API_KEY) >= 32 and torch.cuda.is_available()),
@@ -119,7 +120,8 @@ def generate(payload: dict, request: Request, authorization: str | None = Header
     if not torch.cuda.is_available():
         raise HTTPException(503, "Wan2.2 requires a CUDA GPU; CPU-only rendering is disabled.")
 
-    if payload.get("image"):\n        raise HTTPException(501, "Reference-image generation is not enabled in this Diffusers T2V test adapter yet.")
+    if payload.get("image"):
+        raise HTTPException(501, "Reference-image generation is not enabled in this Diffusers T2V test adapter yet.")
     filename = f"{uuid.uuid4().hex}.mp4"
     target = OUTPUT_DIR / filename
 
@@ -128,8 +130,6 @@ def generate(payload: dict, request: Request, authorization: str | None = Header
             pipe = get_pipeline()
             mod_value = pipe.vae_scale_factor_spatial * pipe.transformer.config.patch_size[1]
             width, height = output_size(ratio, mod_value)
-            if reference is not None:
-                reference = reference.resize((width, height), Image.Resampling.LANCZOS)
             requested_frames = duration * 24 + 1
             num_frames = ((requested_frames - 1) // 4) * 4 + 1
             generator = torch.Generator(device="cuda").manual_seed(secrets.randbits(31))
@@ -143,8 +143,6 @@ def generate(payload: dict, request: Request, authorization: str | None = Header
                 "guidance_scale": 5.0,
                 "generator": generator,
             }
-            if reference is not None:
-                kwargs["image"] = reference
             frames = pipe(**kwargs).frames[0]
             export_to_video(frames, str(target), fps=24)
     except HTTPException:
