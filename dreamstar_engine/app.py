@@ -1,10 +1,10 @@
-import os, uuid, threading, shutil, secrets, time, json
+import os, uuid, threading, shutil, secrets, time, json, hmac, hashlib
 from collections import defaultdict, deque
 from pathlib import Path
 from typing import Optional, Literal
-from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi import FastAPI, Header, HTTPException, Request, Query
+from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 from .store import JobStore
 from .orchestrator import run_story_job, run_gradio_test
@@ -49,7 +49,6 @@ async def security_headers(request: Request, call_next):
     response.headers["Cache-Control"]="no-store"
     return response
 
-app.mount("/generated",StaticFiles(directory=str(OUTPUT_DIR)),name="generated")
 store=JobStore(DB_PATH)
 store.mark_interrupted_jobs()
 
@@ -92,6 +91,18 @@ class GenerateRequest(BaseModel):
             raise ValueError("voiceProfiles payload is too large")
         return v
 
+def signed_video_url(relative_path: str, lifetime_seconds: int = 86400):
+    """Create a time-limited bearer URL for one generated MP4."""
+    if not APP_ACCESS_KEY or len(APP_ACCESS_KEY)<32:
+        raise HTTPException(503,"Secure video links are unavailable until APP_ACCESS_KEY is configured.")
+    safe_path=Path(relative_path)
+    if safe_path.is_absolute() or ".." in safe_path.parts:
+        raise HTTPException(400,"Invalid generated file path")
+    expires=int(time.time())+lifetime_seconds
+    message=f"{safe_path.as_posix()}:{expires}".encode()
+    signature=hmac.new(APP_ACCESS_KEY.encode(),message,hashlib.sha256).hexdigest()
+    return f"/generated/{safe_path.as_posix()}?expires={expires}&signature={signature}"
+
 def authorize(key, request: Request):
     # Fail closed: no generation/status access until a strong server-side key exists.
     if not APP_ACCESS_KEY or len(APP_ACCESS_KEY)<32:
@@ -126,7 +137,7 @@ def health():
             "ffmpeg":ffmpeg,"outputWritable":os.access(OUTPUT_DIR,os.W_OK),
             "readyForRendering":bool(APP_ACCESS_KEY and len(APP_ACCESS_KEY)>=32 and ENGINE_API_URL and not ENGINE_API_URL.startswith(("hf-space://","gradio-local://")) and ffmpeg),
             "audioConfigured":False,"voiceSynthesis":False,"musicGeneration":False,"soundEffectsGeneration":False,
-            "note":"4K is an output/upscale target; native 4K depends on the connected GPU provider. A reachable compatible GPU provider is required. Voice/music/SFX synthesis is not implemented. Generated video URLs are currently accessible to anyone who has the unguessable link."}
+            "note":"4K is an output/upscale target; native 4K depends on the connected GPU provider. A reachable compatible GPU provider is required. Voice/music/SFX synthesis is not implemented. Generated MP4 links are signed and expire after 24 hours; anyone holding an active link can view that video."}
 
 @app.post("/api/generate")
 def generate(req:GenerateRequest,request:Request,x_api_key:Optional[str]=Header(default=None)):
@@ -144,7 +155,37 @@ def generate(req:GenerateRequest,request:Request,x_api_key:Optional[str]=Header(
 def status(job_id:str,request:Request,x_api_key:Optional[str]=Header(default=None)):
     authorize(x_api_key,request); item=store.get(job_id)
     if not item: raise HTTPException(404,"Job not found")
-    return item
+    result=dict(item)
+    video_url=result.get("videoUrl")
+    if video_url and video_url.startswith("/generated/"):
+        relative=video_url[len("/generated/"):]
+        result["videoUrl"]=signed_video_url(relative)
+    return result
+
+@app.get("/generated/{file_path:path}")
+def generated_video(file_path: str, expires: int=Query(...), signature: str=Query(...)):
+    # Serve MP4 files inside OUTPUT_DIR only, and only while their HMAC URL is valid.
+    if not APP_ACCESS_KEY or len(APP_ACCESS_KEY)<32:
+        raise HTTPException(503,"Secure video delivery is not configured")
+    now=int(time.time())
+    if expires < now or expires > now+86400+60:
+        raise HTTPException(403,"Video link expired or has an invalid expiry")
+    relative=Path(file_path)
+    if relative.is_absolute() or ".." in relative.parts or relative.suffix.lower()!=".mp4":
+        raise HTTPException(404,"Video not found")
+    message=(' + 'relative.as_posix() + ' + ':' + ' + str(expires)).encode()
+    expected=hmac.new(APP_ACCESS_KEY.encode(),message,hashlib.sha256).hexdigest()
+    if not isinstance(signature,str) or not secrets.compare_digest(signature,expected):
+        raise HTTPException(403,"Invalid video link")
+    root=OUTPUT_DIR.resolve()
+    target=(root/relative).resolve()
+    try:
+        target.relative_to(root)
+    except ValueError:
+        raise HTTPException(404,"Video not found")
+    if not target.is_file():
+        raise HTTPException(404,"Video not found")
+    return FileResponse(target,media_type="video/mp4",filename=target.name,content_disposition_type="inline")
 
 @app.post("/api/test-engine")
 def test_engine(payload: dict,request:Request,x_api_key:Optional[str]=Header(default=None)):
@@ -161,5 +202,5 @@ def test_engine(payload: dict,request:Request,x_api_key:Optional[str]=Header(def
     except Exception:
         # Do not return provider internals, tokens, or upstream exception details to public clients.
         raise HTTPException(502,"ZeroGPU test failed. Check the private backend logs.")
-    return {"ok":True,"status":"completed","testVideoUrl":f"/generated/engine-tests/{test_id}.mp4",
+    return {"ok":True,"status":"completed","testVideoUrl":signed_video_url(f"engine-tests/{test_id}.mp4"),
             "durationSeconds":5,"resolution":"832x480","mode":"proof-of-connection only"}
