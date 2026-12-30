@@ -100,7 +100,8 @@ def health():
         "referenceImageNote": "Image-to-video will be enabled after the official native TI2V inference path is integrated and tested.",
         "sourceResolution": "up to 1280x704 landscape / 704x1280 portrait",
         "steps": STEPS,
-        "productionReady": bool(API_KEY and len(API_KEY) >= 32 and torch.cuda.is_available()),
+        "testReady": bool(API_KEY and len(API_KEY) >= 32 and torch.cuda.is_available()),
+        "productionReady": False,
         "note": "Requires compatible persistent GPU hosting. This provider is not deployed on the current free ZeroGPU Space."
     }
 
