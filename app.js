@@ -125,8 +125,8 @@
       const response = await fetch(base + '/health', { headers: { 'Accept': 'application/json' } });
       const data = await parseResponse(response);
       result.textContent = data.readyForRendering
-        ? 'Backend online. Production GPU provider and FFmpeg are configured.'
-        : 'Backend online, rendering is NOT ready. Production GPU: ' + (data.productionProviderConfigured ? 'configured' : 'not connected') + '; provider: ' + (data.providerReachable ? (data.providerReady ? 'online and ready' : 'online but not ready') : 'offline') + '; test adapter: ' + (data.testEngineSupported ? 'yes' : 'no') + '; FFmpeg: ' + (data.ffmpeg ? 'available' : 'missing') + '.';
+        ? 'Backend online. Production GPU provider, FFmpeg and persistent storage are verified.'
+        : 'Backend online, rendering is NOT ready. ' + ((data.readinessBlockers || []).length ? 'Blockers: ' + data.readinessBlockers.join('; ') : 'Check provider, storage and FFmpeg settings.');
     } catch (error) {
       result.textContent = 'Connection test failed: ' + (error.message || 'Unknown error');
     }
