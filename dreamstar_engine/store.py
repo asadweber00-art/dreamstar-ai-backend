@@ -30,7 +30,7 @@ class JobStore:
             db.execute("UPDATE jobs SET state=?, updated=? WHERE job_id=?",(json.dumps(state),time.time(),job_id))
 
     def mark_interrupted_jobs(self):
-        """Mark in-flight jobs as interrupted after a process restart."""
+        """Mark in-flight jobs as resumable failures after a process restart."""
         now = time.time()
         with self.lock, self._connect() as db:
             rows = db.execute(
@@ -40,14 +40,34 @@ class JobStore:
                 state = json.loads(row["state"])
                 state.update({
                     "status": "failed",
-                    "error": "Backend restarted before this job finished. Start a new generation job.",
-                    "message": "Generation was interrupted by a backend restart."
+                    "error": "Backend restarted before this job finished. Resume to continue from saved scenes.",
+                    "message": "Generation paused by backend restart. Completed scenes were retained when persistent storage is available."
                 })
                 db.execute(
                     "UPDATE jobs SET state=?, updated=? WHERE job_id=?",
                     (json.dumps(state), now, row["job_id"])
                 )
             return len(rows)
+
+    def resume(self, job_id):
+        """Atomically re-queue a failed job and return its original request payload."""
+        with self.lock, self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row=db.execute("SELECT payload, state FROM jobs WHERE job_id=?",(job_id,)).fetchone()
+            if not row:
+                return None
+            state=json.loads(row["state"])
+            if state.get("status") != "failed":
+                return None
+            state.update({
+                "status":"queued",
+                "error":None,
+                "message":"Resume queued; checking saved scenes before rendering missing scenes.",
+                "videoUrl":None
+            })
+            db.execute("UPDATE jobs SET state=?, updated=? WHERE job_id=?",
+                       (json.dumps(state),time.time(),job_id))
+            return json.loads(row["payload"])
 
     def get(self, job_id):
         with self.lock, self._connect() as db:
