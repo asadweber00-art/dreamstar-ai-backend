@@ -19,4 +19,4 @@ jobs:
         with:
           python-version: '3.12'
       - name: Compile engine and provider Python files
-        run: python -m compileall -q dreamstar_engine zerogpu_provider hf_zerogpu_space
+        run: python -m compileall -q dreamstar_engine zerogpu_provider hf_zerogpu_space wan22_provider
