@@ -23,8 +23,8 @@ sys.path.insert(0, str(WAN_SOURCE))
 # which pulls in unrelated optional audio/video packages. Dreamstar only uses TI2V-5B.
 # Restrict package initialization to the modules required by the TI2V pipeline.
 (WAN_SOURCE / 'wan' / '__init__.py').write_text(
-    "from . import configs, distributed, modules\\n"
-    "from .textimage2video import WanTI2V\\n",
+    "from . import configs, distributed, modules\n"
+    "from .textimage2video import WanTI2V\n",
     encoding='utf-8',
 )
 import wan
