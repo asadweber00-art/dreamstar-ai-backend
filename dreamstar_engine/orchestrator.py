@@ -124,7 +124,7 @@ def run_story_job(job_id, req, store, base_url, token, output_dir):
         store.update(job_id,status="failed",error=str(exc),message="Generation stopped; see error")
 
 
-def run_gradio_test(base_url, token, prompt, output_path):
+def run_gradio_test(base_url, token, prompt, output_path, image_path=None):
     """Run one short ZeroGPU proof clip; this is not the feature-film renderer."""
     if base_url.startswith("gradio-local://"):
         space_id="http://127.0.0.1:7860/studio"
@@ -139,7 +139,9 @@ def run_gradio_test(base_url, token, prompt, output_path):
     except ImportError as exc:
         raise RuntimeError("gradio_client is missing; rebuild the backend after updating requirements") from exc
     client=Client(space_id, token=(token or None), verbose=False)
-    result=client.predict(prompt, api_name="/generate")
+    # The ZeroGPU Space exposes one prompt input plus one optional reference-image input.
+    # A missing image is passed as None so the API signature remains stable.
+    result=client.predict(prompt, image_path, api_name="/generate")
     if isinstance(result, (tuple, list)):
         result=result[0] if result else None
     if isinstance(result, dict):
