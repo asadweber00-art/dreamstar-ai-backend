@@ -23,16 +23,19 @@ import wan
 from wan.configs import WAN_CONFIGS, SIZE_CONFIGS, MAX_AREA_CONFIGS
 from wan.utils.utils import save_video
 
+# Download model weights during Space startup, before any user's GPU quota is used.
+MODEL_DIR.parent.mkdir(parents=True, exist_ok=True)
+print('Downloading Wan 2.2 model weights at Space startup...')
+CKPT_DIR = snapshot_download(MODEL_ID, local_dir=str(MODEL_DIR))
+
 _engine = None
 
 def load_engine():
     global _engine
     if _engine is None:
-        MODEL_DIR.parent.mkdir(parents=True, exist_ok=True)
-        ckpt_dir = snapshot_download(MODEL_ID, local_dir=str(MODEL_DIR))
         _engine = wan.WanTI2V(
             config=WAN_CONFIGS['ti2v-5B'],
-            checkpoint_dir=ckpt_dir,
+            checkpoint_dir=CKPT_DIR,
             device_id=0,
             rank=0,
             t5_fsdp=False,
