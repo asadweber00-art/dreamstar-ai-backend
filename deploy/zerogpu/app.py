@@ -19,6 +19,14 @@ OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 if not WAN_SOURCE.exists():
     subprocess.run(['git', 'clone', '--depth', '1', 'https://github.com/Wan-Video/Wan2.2.git', str(WAN_SOURCE)], check=True)
 sys.path.insert(0, str(WAN_SOURCE))
+# Wan's package initializer eagerly imports every pipeline (including speech-to-video),
+# which pulls in unrelated optional audio/video packages. Dreamstar only uses TI2V-5B.
+# Restrict package initialization to the modules required by the TI2V pipeline.
+(WAN_SOURCE / 'wan' / '__init__.py').write_text(
+    "from . import configs, distributed, modules\\n"
+    "from .textimage2video import WanTI2V\\n",
+    encoding='utf-8',
+)
 import wan
 from wan.configs import WAN_CONFIGS, SIZE_CONFIGS, MAX_AREA_CONFIGS
 from wan.utils.utils import save_video
