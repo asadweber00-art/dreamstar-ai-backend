@@ -31,6 +31,33 @@ import wan
 from wan.configs import WAN_CONFIGS, SIZE_CONFIGS, MAX_AREA_CONFIGS
 from wan.utils.utils import save_video
 
+# Wan's model.py calls flash_attention() directly, whose implementation asserts
+# that the external flash-attn package exists. ZeroGPU images may not include it.
+# Use PyTorch SDPA instead; CUDA SDPA selects its supported fused kernels itself.
+def _dreamstar_sdpa(q, k, v, q_lens=None, k_lens=None, dropout_p=0.0,
+                    softmax_scale=None, q_scale=None, causal=False,
+                    window_size=(-1, -1), deterministic=False,
+                    dtype=torch.bfloat16, **kwargs):
+    out_dtype = q.dtype
+    q = q.transpose(1, 2).to(dtype)
+    k = k.transpose(1, 2).to(dtype)
+    v = v.transpose(1, 2).to(dtype)
+    if q_scale is not None:
+        q = q * q_scale
+    mask = None
+    if k_lens is not None and int(k_lens.max().item()) < k.shape[-2]:
+        positions = torch.arange(k.shape[-2], device=k.device)
+        mask = positions[None, :] < k_lens.to(k.device)[:, None]
+        mask = mask[:, None, None, :]
+    out = torch.nn.functional.scaled_dot_product_attention(
+        q, k, v, attn_mask=mask, dropout_p=dropout_p,
+        is_causal=causal, scale=softmax_scale)
+    return out.transpose(1, 2).contiguous().to(out_dtype)
+
+# Patch the function imported directly by WanModel before the model is created.
+import wan.modules.model as wan_model
+wan_model.flash_attention = _dreamstar_sdpa
+
 # Download model weights during Space startup, before any user's GPU quota is used.
 MODEL_DIR.parent.mkdir(parents=True, exist_ok=True)
 print('Downloading Wan 2.2 model weights at Space startup...')
