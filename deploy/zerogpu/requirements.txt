@@ -1,5 +1,5 @@
-gradio>=5.0,<6.0
-spaces>=0.37.0
+# Gradio 6.0.0 and spaces 0.52.1 are installed by the Hugging Face ZeroGPU Space base image.
+# Do not pin Gradio <6 here: it conflicts with the Space build's gradio==6.0.0.
 huggingface_hub>=0.34.0
 transformers>=4.49.0,<=4.51.3
 tokenizers>=0.20.3
