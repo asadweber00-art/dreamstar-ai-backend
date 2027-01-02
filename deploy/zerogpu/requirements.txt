@@ -11,5 +11,6 @@ imageio[ffmpeg]
 easydict
 einops>=0.8.0
 torchvision
+decord
 ftfy
 numpy>=1.23.5,<2
