@@ -1,4 +1,4 @@
-import os, uuid, threading, shutil, secrets, time, json, hmac, hashlib
+import os, uuid, threading, shutil, secrets, time, json, hmac, hashlib, base64, re
 from collections import defaultdict, deque
 from pathlib import Path
 from typing import Optional, Literal
@@ -250,11 +250,34 @@ def test_engine(payload: dict,request:Request,x_api_key:Optional[str]=Header(def
     if not isinstance(prompt,str) or len(prompt.strip())<3 or len(prompt)>4000:
         raise HTTPException(422,"prompt must contain 3 to 4000 characters")
     test_id=str(uuid.uuid4())
-    target=OUTPUT_DIR/"engine-tests"/(test_id+".mp4")
+    test_dir=OUTPUT_DIR/"engine-tests"
+    test_dir.mkdir(parents=True,exist_ok=True)
+    target=test_dir/(test_id+".mp4")
+    reference_path=None
+    image_value=payload.get("image")
+    if image_value is not None:
+        if not isinstance(image_value,str):
+            raise HTTPException(422,"image must be one PNG, JPEG or WEBP data URL")
+        match=re.fullmatch(r"data:image/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)",image_value)
+        if not match:
+            raise HTTPException(422,"image must be one PNG, JPEG or WEBP base64 data URL")
+        try:
+            image_bytes=base64.b64decode(match.group(2),validate=True)
+        except Exception:
+            raise HTTPException(422,"Reference image data is invalid")
+        if not image_bytes or len(image_bytes)>10*1024*1024:
+            raise HTTPException(413,"Reference image must be smaller than 10 MB")
+        ext={"jpeg":"jpg","png":"png","webp":"webp"}[match.group(1)]
+        reference_path=test_dir/(test_id+"_reference."+ext)
+        reference_path.write_bytes(image_bytes)
     try:
-        run_gradio_test(ENGINE_API_URL,ENGINE_ACCESS_TOKEN,prompt,str(target))
+        run_gradio_test(ENGINE_API_URL,ENGINE_ACCESS_TOKEN,prompt,str(target),
+                        str(reference_path) if reference_path else None)
     except Exception:
         # Do not return provider internals, tokens, or upstream exception details to public clients.
         raise HTTPException(502,"ZeroGPU test failed. Check the private backend logs.")
+    finally:
+        if reference_path and reference_path.exists():
+            reference_path.unlink()
     return {"ok":True,"status":"completed","testVideoUrl":signed_video_url(f"engine-tests/{test_id}.mp4"),
             "durationSeconds":5,"resolution":"832x480","mode":"proof-of-connection only"}
