@@ -139,12 +139,8 @@ def run_gradio_test(base_url, token, prompt, output_path, image_path=None):
     except ImportError as exc:
         raise RuntimeError("gradio_client is missing; rebuild the backend after updating requirements") from exc
     client=Client(space_id, token=(token or None), verbose=False)
-    # Preserve compatibility with the existing prompt-only test Space. A reference
-    # image is sent only when the Space has been upgraded to expose its second input.
-    if image_path:
-        result=client.predict(prompt, image_path, api_name="/generate")
-    else:
-        result=client.predict(prompt, api_name="/generate")
+    # The Dreamstar ZeroGPU Space exposes two stable inputs: prompt and optional image.
+    result=client.predict(prompt, image_path, api_name="/generate")
     if isinstance(result, (tuple, list)):
         result=result[0] if result else None
     if isinstance(result, dict):
