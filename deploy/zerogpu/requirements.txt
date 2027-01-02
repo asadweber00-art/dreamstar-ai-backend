@@ -9,5 +9,6 @@ diffusers>=0.31.0
 tqdm
 imageio[ffmpeg]
 easydict
+einops>=0.8.0
 ftfy
 numpy>=1.23.5,<2
