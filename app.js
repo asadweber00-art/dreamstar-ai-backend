@@ -147,7 +147,7 @@
       const response = await fetch(base + '/api/test-engine', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-API-Key': key },
-        body: JSON.stringify({ prompt: 'A cinematic 3D animated fox walks through a glowing forest at sunrise, smooth camera movement, detailed character animation.' })
+        body: JSON.stringify({ prompt: 'A cinematic 3D animated fox walks through a glowing forest at sunrise, smooth camera movement, detailed character animation.', image: referenceDataUrl })
       });
       const data = await parseResponse(response);
       if (!response.ok) throw new Error(data.detail || 'GPU test failed');
